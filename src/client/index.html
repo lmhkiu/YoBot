@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title id="html-head">꾸덕이 YoBot</title>
     <link rel="stylesheet" href="index.css">
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/yobot-favicon.png">
 </head>
 
 <body>
@@ -23,8 +23,8 @@
                     <div class="chat-message-nickname">꾸덕이</div>
                 </div>
                 <div class="chat-message-content-container">
-                    <strong>1.0.46 업데이트사항</strong><br>
-                    달빛 놀이공원에 굴곡진 벽을 추가했습니다. 벽이나 장애물에 부딪히면 공의 회전도 달라집니다.
+                    <strong>1.0.47 업데이트사항</strong><br>
+                    달빛 놀이공원에 고해상도 요거트 크림 벽과 블루베리 범퍼를 적용했습니다. 참가 모집 전에 제외할 사용자도 설정할 수 있습니다.
                 </div>
             </div>
             <div class="chat-message">
@@ -66,16 +66,25 @@
     </aside>
     <main id="game-panel">
         <header class="game-heading">
-            <div><span class="game-eyebrow" id="game-eyebrow">JUDY’S PLAYROOM</span><h1 id="game-title">게임 선택</h1></div>
+            <div class="game-heading-title">
+                <span class="game-menu-brand">요봇</span>
+                <div><span class="game-eyebrow" id="game-eyebrow"></span><h1 id="game-title">게임 선택</h1></div>
+            </div>
             <div class="game-heading-actions"><span id="game-connection">서버 연결 중…</span><button id="game-menu-back" type="button" hidden>게임 선택</button><button id="game-exit" type="button">게임 종료</button></div>
         </header>
         <section id="game-menu" hidden>
             <div id="game-selection" class="game-cards">
-                <button type="button" id="game-open-maps" class="game-card marble-card"><span class="card-icon" aria-hidden="true">●</span><strong>굴려굴려게임</strong><span>시청자의 공이 장애물을 지나 결승선까지 달립니다.</span><b>맵 고르기 →</b></button>
+                <button type="button" id="game-open-maps" class="game-card game-card-hero">
+                    <strong>굴려굴려게임</strong><span class="game-card-action">맵 고르기 <span aria-hidden="true">→</span></span>
+                </button>
             </div>
             <div id="game-map-selection" class="game-cards" hidden>
-                <button type="button" class="game-card marble-card" data-map-select="marble"><span class="card-icon" aria-hidden="true">●</span><strong>기본 코스</strong><span>구불구불한 트랙과 역전 갈림길</span><b>코스 열기 →</b></button>
-                <button type="button" class="game-card moon-card" data-map-select="moon"><span class="card-icon" aria-hidden="true">☾</span><strong>달빛 놀이공원</strong><span>별 범퍼와 회전목마, 좌우로 중력이 바뀌는 두 가로 트랙</span><b>코스 열기 →</b></button>
+                <button type="button" class="game-card marble-card" data-map-select="marble">
+                    <strong>기본 코스</strong><span class="game-card-action">코스 열기 <span aria-hidden="true">→</span></span>
+                </button>
+                <button type="button" class="game-card moon-card" data-map-select="moon">
+                    <strong>달빛 놀이공원</strong><span class="game-card-action">코스 열기 <span aria-hidden="true">→</span></span>
+                </button>
             </div>
             <p id="game-menu-error" role="status"></p>
         </section>
@@ -102,6 +111,14 @@
                         <span id="game-music-volume-value" aria-hidden="true"></span>
                     </div>
                 </div>
+                <form id="marble-exclusions">
+                    <label for="marble-excluded-user">제외 사용자</label>
+                    <div class="marble-exclusion-input">
+                        <input id="marble-excluded-user" type="text" placeholder="아이디 또는 닉네임" maxlength="256" autocomplete="off" required disabled>
+                        <button id="marble-add-exclusion" type="submit" disabled>추가</button>
+                    </div>
+                    <ul id="marble-excluded-users" aria-label="제외 사용자 목록"></ul>
+                </form>
                 <p id="game-phase">연결 중…</p>
                 <p id="game-avatar-status" class="game-help"></p>
             </div>

@@ -78,7 +78,6 @@ export default class ChatHub {
                 if (!this.game) {
                     this.game = new MarbleGame({
                         mapId: query.get('map'),
-                        excludedNicknames: config.CHAT_HISTORY?.EXCLUDED_NICKNAMES,
                         onChange: state => this.sendGameState(state)
                     });
                 }
@@ -113,6 +112,8 @@ export default class ChatHub {
                             for (const client of this.clients) {
                                 if (client.gameClient) client.close(1000, 'Game mode ended');
                             }
+                        } else if (data.action === 'add_exclusion' || data.action === 'remove_exclusion') {
+                            this.game?.changeExcludedUser(data.user, data.action === 'add_exclusion');
                         } else this.game?.action(data.action, data.maxPlayers);
                     }
                     return;
@@ -249,9 +250,11 @@ export default class ChatHub {
     sendGameState(state) {
         for (const client of this.clients) {
             if (client.gameClient && client.readyState === WebSocket.OPEN) {
+                const canControl = client === this.gameHost;
                 client.send(JSON.stringify({
-                    messageType: 'marble_state', state,
-                    canControl: client === this.gameHost,
+                    messageType: 'marble_state',
+                    state: canControl && this.game ? { ...state, excludedUsers: [...this.game.excludedUsers.values()] } : state,
+                    canControl,
                     canTakeControl: client.localGameClient && client !== this.gameHost && state.phase !== 'racing'
                 }));
             }

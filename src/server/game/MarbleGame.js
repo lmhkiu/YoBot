@@ -7,12 +7,13 @@ const DEVELOPER_CHZZK_ID = '50829cb1f5ec5f3a202481fca210717b';
 const DEVELOPER_CHZZK_JOIN_EMOTE = 'https://ssl.pstatic.net/static/nng/glive/icon/b_05.gif';
 const DEVELOPER_SOOP_ID = 'lmhkiu';
 const DEVELOPER_SOOP_JOIN_EMOTE = '/하하/';
+const exclusionKey = value => value.trim().normalize('NFKC').toLowerCase();
 
 export default class MarbleGame {
-    constructor({ onChange = () => {}, excludedNicknames = [], mapId } = {}) {
+    constructor({ onChange = () => {}, mapId } = {}) {
         this.onChange = onChange;
         this.mapId = getMarbleTrack(mapId).id;
-        this.excluded = new Set(excludedNicknames.filter(name => name.trim().normalize() !== '지니주디'));
+        this.excludedUsers = new Map();
         this.entrants = new Map();
         this.avatars = new AvatarStore();
         this.maxPlayers = 10;
@@ -31,6 +32,18 @@ export default class MarbleGame {
 
     emit() { this.onChange(this.snapshot()); }
 
+    changeExcludedUser(user, exclude) {
+        if (!['idle', 'finished'].includes(this.state.phase) || typeof user !== 'string' || user.length > 256) return;
+        const name = user.trim();
+        if (!name) return;
+        const key = exclusionKey(name);
+        if (exclude) {
+            if (this.excludedUsers.has(key)) return;
+            this.excludedUsers.set(key, name);
+        } else if (!this.excludedUsers.delete(key)) return;
+        this.emit();
+    }
+
     start(maxPlayers = this.maxPlayers) {
         if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > TRACK.maxPlayers) return;
         if (!['idle', 'finished'].includes(this.state.phase)) return;
@@ -43,7 +56,7 @@ export default class MarbleGame {
     acceptChat(message) {
         if (this.state.phase !== 'recruiting' || this.state.paused) return;
         const person = normalizeHistoryMessage(message);
-        if (!person || this.excluded.has(person.nickname.trim())) return;
+        if (!person) return;
         const content = person.content.trim();
         const chzzkDeveloperJoin = person.platform === 'chzzk' && person.userId === DEVELOPER_CHZZK_ID &&
             Array.from(content.matchAll(/\{:([^:]+):\}/g)).some(([, name]) => person.metadata.emojis?.[name] === DEVELOPER_CHZZK_JOIN_EMOTE);
@@ -53,8 +66,9 @@ export default class MarbleGame {
         const key = person.platform + ':' + person.userId;
         if (!this.entrants.has(key) && this.entrants.size >= this.maxPlayers) return;
         const existing = this.entrants.get(key);
-        const avatarUrl = avatarForMessage(message, person) || existing?.avatarUrl || '';
         const login = person.platform === 'twitch' ? twitchAvatarLogin(message.login) || existing?.login || '' : '';
+        if (this.excludedUsers.size && [person.userId, person.nickname, login].some(name => this.excludedUsers.has(exclusionKey(name)))) return;
+        const avatarUrl = avatarForMessage(message, person) || existing?.avatarUrl || '';
         if (existing?.nickname === person.nickname && existing.avatarUrl === avatarUrl && existing.login === login) return;
         const avatarLookup = Boolean(login) || (person.platform === 'chzzk' && /^[a-f0-9]{32}$/i.test(person.userId));
         this.entrants.set(key, { key, platform: person.platform, userId: person.userId, nickname: person.nickname, avatarUrl, avatarLookup, login });

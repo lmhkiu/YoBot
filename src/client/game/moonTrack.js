@@ -3,16 +3,11 @@ const west = { section: 'return', from: 'exit', to: 'final', direction: -1, entr
 const EAST_LENGTH = east.endX - east.startX;
 const WEST_LENGTH = west.startX - west.endX;
 const HEIGHT = 12920;
+const FINISH = 12420;
 const wheel = { x: 345, y: 11780, radius: 167, cabins: 8, speed: 0.94, pullRadius: 62, catchRadius: 23 };
-const WALL_SPACING = 148;
-const WALL_DEPTH = 34;
-const WALL_STEP = 4;
-const BUMPER_CLEARANCE = 40;
-const wallBands = {
-    entry: { top: 620, bottom: 3260 },
-    exit: { top: 4380, bottom: 8020 },
-    final: { top: 9250, bottom: 11090 }
-};
+const WALL_BUMPER_RADIUS = 29;
+const WALL_BUMPER_INTERVAL = 175;
+const WALL_CORNER_CLEARANCE = WALL_BUMPER_RADIUS + 16;
 const portals = [
     { id: 'A', direction: 1, radius: 49, entrance: { section: 'entry', x: 535, y: 2390 }, exit: { section: 'entry', x: 460, y: 3450 } },
     { id: 'B', direction: -1, radius: 52, entrance: { section: 'return', x: 1040, y: 8525 }, exit: { section: 'return', x: 1470, y: 8515 } },
@@ -20,42 +15,72 @@ const portals = [
     { id: 'D', direction: -1, radius: 49, entrance: { section: 'final', x: 392, y: 10965 }, exit: { section: 'final', x: 342, y: 9700 } }
 ];
 
-function baseCorridorAt(y, section) {
+function easeWidth(value) {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+}
+
+function corridorAt(y, section) {
     if (section === 'entry') {
-        const taper = Math.max(0, Math.min(1, (y - 240) / 640));
+        const taper = easeWidth((y - 240) / 640);
         const center = 480 + Math.sin(y / 550) * 44 * taper;
         const half = 414 - 158 * taper;
         return { left: center - half, right: center + half };
     }
     if (section === 'final') {
-        const taper = Math.max(0, Math.min(1, (y - west.bottom) / 650));
-        const widen = Math.max(0, 1 - Math.abs(y - wheel.y) / 620);
+        const taper = easeWidth((y - west.bottom) / 650);
+        const widen = easeWidth(1 - Math.abs(y - wheel.y) / 620);
         const center = (342 + Math.sin((y - west.bottom) / 610) * 65 * taper) * (1 - widen) + wheel.x * widen;
         const half = 227 - 62 * taper + 86 * widen;
         return { left: center - half, right: center + half };
     }
-    const expansion = Math.max(0, Math.min(1, (y - 4030) / 850, (9320 - y) / 550));
+    const expansion = easeWidth(Math.min((y - 4030) / 850, (9320 - y) / 550));
     const left = 1342 - 290 * expansion + Math.sin((y - 4030) / 460) * 45 * expansion;
     const right = 1710 - 50 * expansion;
     return { left, right };
 }
 
-function wallBulge(phase) {
-    const curve = 4 * phase * (1 - phase);
-    return curve * curve;
-}
+function addWallBumpers(obstacles) {
+    const blockedAreas = [
+        ...obstacles,
+        ...portals.flatMap(({ entrance, exit, radius }) => [{ ...entrance, radius }, { ...exit, radius }]),
+        { ...wheel, section: 'final', radius: wheel.radius + wheel.pullRadius }
+    ];
+    const place = (section, x, y) => {
+        const overlaps = blockedAreas.some(obstacle => {
+            const reach = obstacle.radius ?? obstacle.length / 2 + 10;
+            return obstacle.section === section && Math.hypot(x - obstacle.x, y - obstacle.y) < reach + WALL_BUMPER_RADIUS + 36;
+        });
+        if (!overlaps) obstacles.push({ section, type: 'bumper', x, y, radius: WALL_BUMPER_RADIUS, wallBerry: true });
+    };
 
-function moonCorridorAt(y, section) {
-    const road = baseCorridorAt(y, section);
-    const band = wallProfiles[section];
-    if (!band || y <= band.top || y >= band.bottom) return road;
-    const position = (y - band.top) / WALL_STEP;
-    const index = Math.floor(position);
-    const blend = position - index;
-    const { left, right } = band;
-    road.left += left[index] + (left[index + 1] - left[index]) * blend;
-    road.right -= right[index] + (right[index + 1] - right[index]) * blend;
-    return road;
+    const verticalWalls = [
+        { section: 'entry', from: 320, to: east.entryY - WALL_CORNER_CLEARANCE, leftEnd: east.bottom, rightEnd: east.top },
+        { section: 'exit', from: east.bottom + 65, to: west.entryY - WALL_CORNER_CLEARANCE, leftEnd: west.top, rightEnd: west.bottom },
+        { section: 'final', from: west.bottom + 65, to: FINISH - 65, leftEnd: FINISH, rightEnd: FINISH }
+    ];
+    for (const { section, from, to, leftEnd, rightEnd } of verticalWalls) {
+        for (let y = from, index = 0; y <= to; y += WALL_BUMPER_INTERVAL, index++) {
+            const leftSide = index % 2 === 0;
+            if (y > (leftSide ? leftEnd : rightEnd) - WALL_CORNER_CLEARANCE) continue;
+            const { left, right } = corridorAt(y, section);
+            place(section, leftSide ? left : right, y);
+        }
+    }
+
+    for (const side of [east, west]) {
+        const { section, direction, startX, endX, top, bottom, from, to } = side;
+        const edges = direction > 0 ? ['right', 'left'] : ['left', 'right'];
+        for (let x = startX + direction * 95, index = 0; (endX - x) * direction >= 45; x += direction * WALL_BUMPER_INTERVAL, index++) {
+            const topSide = index % 2 !== 0;
+            const y = topSide ? top : bottom;
+            const edge = edges[topSide ? 0 : 1];
+            const first = corridorAt(y, from)[edge];
+            const last = corridorAt(y, to)[edge];
+            if (x < Math.min(first, last) + WALL_CORNER_CLEARANCE || x > Math.max(first, last) - WALL_CORNER_CLEARANCE) continue;
+            place(section, x, y);
+        }
+    }
 }
 
 function createMoonTrack() {
@@ -63,7 +88,7 @@ function createMoonTrack() {
     const add = (section, type, x, y, options) => obstacles.push({ section, type, x, y, ...options });
     for (let row = 0; row < 5; row++) {
         const y = 760 + row * 335;
-        const { left, right } = baseCorridorAt(y, 'entry');
+        const { left, right } = corridorAt(y, 'entry');
         const center = (left + right) / 2;
         for (const offset of (row % 2 ? [-132, 0, 132] : [-188, -63, 63, 188])) {
             add('entry', 'bumper', center + offset, y, { radius: 27, star: true });
@@ -106,43 +131,9 @@ function createMoonTrack() {
         add('final', 'bumper', x, y, { radius: 29, star: true });
     }
     add('final', 'carousel', 320, 10490, { length: 181, angle: -0.3, speed: 1.2 });
+    addWallBumpers(obstacles);
     return obstacles;
 }
-
-function buildWallProfiles(obstacles) {
-    const profiles = {};
-    for (const [section, { top, bottom }] of Object.entries(wallBands)) {
-        const count = Math.ceil((bottom - top) / WALL_STEP) + 1;
-        const left = new Float32Array(count);
-        const right = new Float32Array(count);
-        const bumpers = obstacles.filter(obstacle => obstacle.section === section && obstacle.type === 'bumper');
-        for (let index = 1; index < count - 1; index++) {
-            const y = top + index * WALL_STEP;
-            const fade = Math.min(1, (y - top) / WALL_SPACING, (bottom - y) / WALL_SPACING);
-            const depth = WALL_DEPTH * fade * fade * (3 - 2 * fade);
-            const phase = ((y - top) % WALL_SPACING) / WALL_SPACING;
-            const road = baseCorridorAt(y, section);
-            let leftLimit = WALL_DEPTH;
-            let rightLimit = WALL_DEPTH;
-            for (const bumper of bumpers) {
-                const reach = bumper.radius + 24;
-                const distance = Math.abs(y - bumper.y);
-                if (distance >= reach + WALL_SPACING / 2) continue;
-                // Leave room to roll between the wall and a nearby bumper.
-                const fadeOut = Math.max(0, (distance - reach) / (WALL_SPACING / 2));
-                const clearance = BUMPER_CLEARANCE - WALL_DEPTH * fadeOut * fadeOut * (3 - 2 * fadeOut);
-                leftLimit = Math.min(leftLimit, Math.max(0, bumper.x - bumper.radius - road.left - clearance));
-                rightLimit = Math.min(rightLimit, Math.max(0, road.right - bumper.x - bumper.radius - clearance));
-            }
-            left[index] = Math.min(leftLimit, depth * wallBulge(phase));
-            right[index] = Math.min(rightLimit, depth * wallBulge((phase + 0.5) % 1));
-        }
-        profiles[section] = { top, bottom, left, right };
-    }
-    return profiles;
-}
-
-const wallProfiles = buildWallProfiles(createMoonTrack());
 
 function progressAt({ x, y, section }) {
     if (section === 'side') return east.entryY + Math.max(0, Math.min(EAST_LENGTH, x - east.startX));
@@ -162,14 +153,14 @@ function positionAt(progress) {
     }
     const section = progress >= westStart + WEST_LENGTH ? 'final' : progress >= east.entryY + EAST_LENGTH ? 'exit' : 'entry';
     const y = progress - (section === 'entry' ? 0 : EAST_LENGTH) - (section === 'final' ? WEST_LENGTH : 0);
-    const { left, right } = baseCorridorAt(y, section);
+    const { left, right } = corridorAt(y, section);
     return { x: (left + right) / 2, y, section };
 }
 
 export const MOON_TRACK = {
-    id: 'moon', title: '달빛 놀이공원', width: 1800, height: HEIGHT, finish: 12420, radius: 12,
+    id: 'moon', title: '달빛 놀이공원', width: 1800, height: HEIGHT, finish: FINISH, radius: 12,
     sideways: { side: east, return: west }, sidewaysEntries: { entry: east, exit: west },
     sectionTops: { exit: east.top, final: west.top }, progressLength: HEIGHT + EAST_LENGTH + WEST_LENGTH,
     portals, wheel,
-    corridorAt: moonCorridorAt, createTrack: createMoonTrack, progressAt, positionAt
+    corridorAt, createTrack: createMoonTrack, progressAt, positionAt
 };

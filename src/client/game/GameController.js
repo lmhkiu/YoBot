@@ -70,6 +70,19 @@ export default class GameController {
             GameController.musicVolume = volumeSlider.valueAsNumber;
             updateVolume();
         }, { signal: this.events.signal });
+        const exclusionForm = document.getElementById('marble-exclusions');
+        const exclusionInput = document.getElementById('marble-excluded-user');
+        exclusionForm.addEventListener('submit', event => {
+            event.preventDefault();
+            if (this.action('add_exclusion', exclusionInput.value.trim())) {
+                exclusionInput.value = '';
+                exclusionInput.focus();
+            }
+        }, { signal: this.events.signal });
+        document.getElementById('marble-excluded-users').addEventListener('click', event => {
+            const button = event.target.closest('button[data-exclusion]');
+            if (button && this.action('remove_exclusion', button.dataset.exclusion)) exclusionInput.focus();
+        }, { signal: this.events.signal });
         this.resetHud();
         document.getElementById('game-take-control').addEventListener('click', () => this.action('take_control'), { signal: this.events.signal });
         document.getElementById('marble-follow')?.addEventListener('click', () => this.game?.scene?.keys?.MarbleGame?.followLeader(), { signal: this.events.signal });
@@ -98,7 +111,7 @@ export default class GameController {
         if (this.destroyed || !this.canControl || this.game || this.map !== map) return;
         this.game = new Phaser.Game({
             type: Phaser.AUTO, width: TRACK.width, height: MARBLE_VIEW_HEIGHT, parent: 'game-container',
-            backgroundColor: map.id === 'moon' ? '#111e35' : '#0d1c2b', scene: [MarbleScene],
+            backgroundColor: map.id === 'moon' ? '#251e49' : '#0d1c2b', scene: [MarbleScene],
             scale: { mode: Phaser.Scale.RESIZE },
             render: { antialias: true },
             callbacks: { preBoot: game => { game.registry.set('controller', this); } }
@@ -121,6 +134,7 @@ export default class GameController {
             this.canControl = false;
             this.canTakeControl = false;
             this.stopRenderer();
+            this.updateExclusions();
             this.updateHud();
             if (event.code === 1000) {
                 document.getElementById('game-connection').textContent = '게임이 종료되었습니다.';
@@ -152,6 +166,7 @@ export default class GameController {
             ...(this.physics?.state ?? { elapsed: 0, balls: [], results: [], timedOut: false }),
             track: { maxPlayers: session.maxPlayers }, obstacles
         };
+        this.updateExclusions();
         this.syncMusic();
         if (this.canControl) {
             this.game?.scene?.keys?.MarbleGame?.receive(this.state);
@@ -210,7 +225,7 @@ export default class GameController {
         }
     }
 
-    action(action) {
+    action(action, user) {
         const allowed = action === 'take_control' ? this.canTakeControl : this.canControl;
         if (!allowed || this.socket?.readyState !== WebSocket.OPEN) return;
         const payload = { messageType: 'marble_action', action };
@@ -218,11 +233,43 @@ export default class GameController {
             const input = document.getElementById('marble-max-players');
             if (!input.reportValidity()) return;
             payload.maxPlayers = Number(input.value);
+        } else if (action === 'add_exclusion' || action === 'remove_exclusion') {
+            if (!this.canEditExclusions() || !user || user.length > 256) return;
+            payload.user = user;
         }
         this.socket.send(JSON.stringify(payload));
         if (action === 'launch' && this.state?.phase === 'recruiting' && !this.state.paused && this.state.entrants > 0) {
             this.syncMusic(true);
         }
+        return true;
+    }
+
+    canEditExclusions() {
+        return this.canControl && ['idle', 'finished'].includes(this.state?.phase);
+    }
+
+    updateExclusions() {
+        const users = this.state?.excludedUsers ?? [];
+        const editable = this.canEditExclusions();
+        const signature = JSON.stringify([editable, users]);
+        if (signature === this.exclusionSignature) return;
+        this.exclusionSignature = signature;
+        document.getElementById('marble-excluded-user').disabled = !editable;
+        document.getElementById('marble-add-exclusion').disabled = !editable;
+        document.getElementById('marble-excluded-users').replaceChildren(...users.map(user => {
+            const row = document.createElement('li');
+            const name = document.createElement('span');
+            name.textContent = user;
+            name.title = user;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.dataset.exclusion = user;
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', `${user} 제외 해제`);
+            remove.disabled = !editable;
+            row.append(name, remove);
+            return row;
+        }));
     }
 
     resetHud() {
@@ -238,6 +285,8 @@ export default class GameController {
         set('game-phase', '서버 연결 중…');
         set('game-participants', '0명');
         set('game-avatar-status', '');
+        document.getElementById('marble-excluded-user').value = '';
+        this.updateExclusions();
         this.clearParticipantLists();
         for (const button of this.buttons.values()) button.disabled = true;
         this.buttons.get('pause').textContent = '일시정지';

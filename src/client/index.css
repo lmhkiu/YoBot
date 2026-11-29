@@ -318,29 +318,120 @@ body:not(.game-mode) #broadcast-sidebar { width: 100%; min-width: 0; flex: 1 1 a
 
 [hidden] { display: none !important; }
 #game-play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
-#game-menu { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px 0; }
-.game-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.game-card { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 22px; min-height: 340px; padding: 28px; border: 1px solid #947384; border-radius: 20px; color: #ffeaf1; background: linear-gradient(150deg, #684554, #382d3c); cursor: pointer; font: inherit; transition: transform .15s, border-color .15s; }
-.game-card:hover { transform: translateY(-4px); border-color: #ffe0ea; }
-.marble-card { background: linear-gradient(150deg, #234757, #1c283d); border-color: #558c95; color: #dffcf4; }
-.moon-card { background: linear-gradient(90deg, #101a37ee, #18254ba6), url('assets/game/marble/moon-park.webp') center 22% / cover; border-color: #8c82ad; color: #fff0cc; }
-.moon-card .card-icon { color: #ffe19b; }
-.card-icon { font-size: 64px; line-height: 1; color: #e3a0b6; }
-.marble-card .card-icon { color: #85e1c7; text-shadow: 16px 9px #edb270, -15px 18px #9b97dc; }
-.card-kicker { font-size: 10px; letter-spacing: 1px; opacity: .75; }
-.game-card strong { font-size: clamp(23px, 2.5vw, 38px); }
-.game-card > span:not(.card-icon):not(.card-kicker) { font-size: 13px; line-height: 1.9; opacity: .8; }
-.game-card b { font-size: 13px; margin-top: auto; }
-#game-menu-error { color: #ffa7b6; }
+.game-menu-brand { display: none; }
+body.game-mode #game-panel:has(#game-menu:not([hidden])) {
+    --menu-ink: #3a1c45;
+    --menu-cream: #fff7ef;
+    gap: 24px;
+    padding: clamp(16px, 2.4vw, 36px);
+    background: var(--menu-cream);
+    color: var(--menu-ink);
+}
+#game-panel:has(#game-menu:not([hidden])) .game-heading { flex-wrap: wrap; }
+#game-panel:has(#game-menu:not([hidden])) .game-heading-title { display: flex; align-items: center; gap: 16px; }
+#game-panel:has(#game-menu:not([hidden])) .game-menu-brand {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 16px;
+    border-right: 1px solid #b899c8;
+    font-size: clamp(18px, 2.25vw, 31px);
+    font-weight: 900;
+    white-space: nowrap;
+}
+#game-panel:has(#game-menu:not([hidden])) .game-menu-brand::before {
+    content: '';
+    width: 34px;
+    height: 34px;
+    background: url('assets/yobot-favicon.png') center / contain no-repeat;
+}
+#game-panel:has(#game-menu:not([hidden])) .game-eyebrow { display: none; }
+#game-panel:has(#game-menu:not([hidden])) .game-heading h1 { margin: 0; color: var(--menu-ink); font-weight: 900; }
+#game-panel:has(#game-menu:not([hidden])) .game-heading-actions button {
+    border: 1px solid #785483;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--menu-ink);
+    font-weight: 700;
+}
+#game-panel:has(#game-menu:not([hidden])) .game-heading-actions button:hover { background: #efe0f7; }
+#game-menu { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+.game-cards { display: grid; gap: 18px; }
+#game-map-selection { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: clamp(14px, 2.3cqi, 30px);
+    min-height: clamp(255px, 34cqi, 420px);
+    padding: clamp(20px, 3.7cqi, 54px);
+    overflow: hidden;
+    border: 1px solid #e0c8ef;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #f5e6ff, #e8d5fa);
+    color: var(--menu-ink);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+.game-card::after {
+    position: absolute;
+    z-index: -1;
+    inset: 7% 0 0 auto;
+    width: 76%;
+    content: '';
+    background: var(--menu-art) right bottom / contain no-repeat;
+    pointer-events: none;
+}
+.game-card:hover { border-color: #a27ab8; }
+#game-panel:has(#game-menu:not([hidden])) button:focus-visible { outline: 3px solid #694095; outline-offset: 3px; }
+.game-card strong { max-width: 78%; font-size: clamp(22px, 3.2cqi, 40px); font-weight: 900; line-height: 1.15; word-break: keep-all; }
+.game-card-hero { --menu-art: url('assets/game/menu/yobot-roll.webp'); }
+.game-card-hero::after { inset: 8% 2.5% 3% auto; width: 58%; }
+.game-card-hero strong { max-width: 58%; font-size: clamp(25px, 5cqi, 72px); }
+.marble-card { --menu-art: url('assets/game/menu/yogurt-course.webp'); }
+.moon-card {
+    --menu-art: url('assets/game/menu/moon-carnival.webp');
+    border-color: #594776;
+    background: linear-gradient(145deg, #262148, #3b3679);
+    color: #fff4dd;
+}
+.game-card-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: #492d71;
+    color: #fff7ff;
+    font-size: clamp(12px, 1.45cqi, 17px);
+    font-weight: 800;
+    white-space: nowrap;
+}
+.moon-card .game-card-action { border-color: #e9d7ff; background: #322657; }
+.game-card:hover .game-card-action { background: #603c8a; }
+#game-menu-error { margin: 0; color: #8f2856; }
 #game-menu-error:empty { display: none; }
+@container (max-width: 670px) {
+    #game-map-selection { grid-template-columns: 1fr; gap: 12px; }
+    .game-card { min-height: 225px; }
+    .game-card::after { width: 72%; }
+    .game-card-hero { justify-content: flex-start; min-height: 275px; }
+    .game-card-hero strong { max-width: 100%; }
+    .game-card-hero::after { inset: 34% 2% 0 auto; width: 92%; }
+}
 #game-menu-back { border: 1px solid #88768e; border-radius: 7px; padding: 7px 12px; background: #34303e; color: #e8dfea; cursor: pointer; white-space: nowrap; }
 #game-take-control { align-self: flex-start; border: 1px solid #548e96; border-radius: 7px; padding: 7px 12px; background: #245b62; color: #e7fffa; cursor: pointer; }
 body.marble-mode #game-panel { background: radial-gradient(ellipse at top, #253d4d, #161d2b 75%); }
-body.moon-mode #game-panel { background: radial-gradient(ellipse at top, #30365a, #151b34 75%); }
+body.moon-mode #game-panel { background: radial-gradient(ellipse at top, #3e326a, #201936 75%); }
 body.marble-mode .game-eyebrow { display: none; }
 body.marble-mode #game-container { background: #0d1c2b; }
 body.marble-mode .game-actions button:first-child { background: #307e76; }
-@media (max-width: 1050px) { .game-card { padding: 18px; gap: 15px; min-height: 300px; } .game-heading-actions { gap: 5px; } }
+@media (max-width: 1050px) { .game-heading-actions { gap: 5px; } }
 
 #marble-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; color: #c7e7e1; font-size: 12px; }
 #marble-settings label { flex-basis: 100%; }
@@ -355,6 +446,17 @@ body.marble-mode .game-actions button:first-child { background: #307e76; }
 .game-music-volume { grid-column: 2; display: flex; align-items: center; gap: 4px; min-width: 0; color: #c7e7e1; font-size: 10px; }
 .game-music-volume input { flex: 1; min-width: 0; width: 100%; margin: 0; accent-color: #e7a4bb; cursor: pointer; }
 .game-music-volume span { flex: 0 0 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+#marble-exclusions { display: grid; gap: 5px; min-width: 0; color: #c7e7e1; font-size: 12px; }
+.marble-exclusion-input, #marble-excluded-users li { display: flex; align-items: center; gap: 5px; min-width: 0; }
+#marble-excluded-user { flex: 1; width: 0; min-width: 0; padding: 6px; border: 1px solid #548e96; border-radius: 6px; background: #132c3c; color: #e4fff8; font: inherit; }
+#marble-exclusions button { flex-shrink: 0; padding: 5px 7px; border: 1px solid #548e96; border-radius: 6px; background: #245b62; color: #e7fffa; font: inherit; }
+#marble-exclusions button:enabled { cursor: pointer; }
+#marble-exclusions button:hover:enabled { background: #34767a; }
+#marble-exclusions button:disabled, #marble-excluded-user:disabled { opacity: .55; }
+#marble-excluded-users { display: grid; gap: 3px; max-height: 90px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#marble-excluded-users li { justify-content: space-between; padding-left: 6px; border-radius: 6px; background: #ffffff09; }
+#marble-excluded-users span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#marble-excluded-users:empty { display: none; }
 
 body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden])) {
     display: grid;

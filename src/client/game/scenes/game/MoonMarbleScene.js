@@ -1,9 +1,10 @@
 import MarbleScene from './MarbleScene.js';
 import { gondolaPose } from '../../ferrisWheel.js';
-import { bakeMoonDeck } from './moonDeck.js';
+import { bakeMoonDeck, BLUEBERRY_FRAME } from './moonDeck.js';
 
 const ART = 'assets/game/marble/moon-park.webp';
 const COURSE_ART = 'moon-course';
+const BACKDROP_HEIGHT = 1560;
 const WALL_SAMPLE_STEP = 10;
 const FONT = '"Malgun Gothic", sans-serif';
 
@@ -12,15 +13,18 @@ export default class MoonMarbleScene extends MarbleScene {
         super.preload();
         this.load.image('moon-park', ART);
         this.load.image(COURSE_ART, 'assets/game/marble/moon-course.webp');
-        this.load.image('moon-gondola', 'assets/game/marble/moon-gondola.webp');
+        this.load.image('moon-carnival', 'assets/game/menu/moon-carnival.webp');
     }
 
     drawTrack() {
         this.trackDecorations = [];
-        for (let index = 0; index <= Math.ceil(this.map.height / 1560); index++) {
-            const y = 600 + index * 1560;
-            this.addDecoration(this.add.image(this.map.width / 2, y, 'moon-park').setDisplaySize(this.map.width, 1560), y - 780, y + 780);
+        for (let index = 0, top = -120; top < this.map.height; index++, top += BACKDROP_HEIGHT) {
+            const backdrop = this.add.image(0, top, 'moon-park').setOrigin(0).setDisplaySize(this.map.width, BACKDROP_HEIGHT + 2);
+            backdrop.setFlipY(index % 2 === 1);
+            this.addDecoration(backdrop, top, top + BACKDROP_HEIGHT + 2);
         }
+        const carnival = this.add.image(800, this.map.wheel.y + 120, 'moon-carnival').setScale(0.56);
+        this.addDecoration(carnival, carnival.y - 75, carnival.y + 75);
 
         const { sideways: { side: east, return: west }, height, corridorAt } = this.map;
         const sample = (from, to, edge, section) => {
@@ -37,12 +41,16 @@ export default class MoonMarbleScene extends MarbleScene {
             ...sample(east.top, west.bottom, 'right', 'exit').reverse(),
             ...sample(0, east.top, 'right', 'entry').reverse()
         ];
-        const atlas = this.textures.get(COURSE_ART).getSourceImage();
-        for (const { image, top, bottom } of bakeMoonDeck(this, boundary, atlas, height)) this.addDecoration(image, top, bottom);
+        const texture = this.textures.get(COURSE_ART);
+        if (!texture.has('blueberry')) texture.add('blueberry', 0, ...BLUEBERRY_FRAME);
+        const bumpers = this.controller.state.obstacles.filter(obstacle => obstacle.wallBerry);
+        for (const { image, top, bottom } of bakeMoonDeck(this, boundary, texture.getSourceImage(), height, bumpers)) {
+            this.addDecoration(image, top, bottom);
+        }
 
-        const text = (x, y, label, size = 25, color = '#ffdf9a') => this.addDecoration(this.add.text(x, y, label, {
+        const text = (x, y, label, size = 25, color = '#fff7dd') => this.addDecoration(this.add.text(x, y, label, {
             fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color,
-            stroke: '#0d1829', strokeThickness: 4
+            stroke: '#38264e', strokeThickness: 4
         }).setOrigin(0.5), y - size, y + size);
         text(480, 35, '달빛 놀이공원', 40);
         text(480, 530, '별빛 핀볼 광장');
@@ -76,8 +84,8 @@ export default class MoonMarbleScene extends MarbleScene {
         this.wheelRotor = this.add.image(x, y, 'moon-wheel-rotor').setDepth(2);
         this.wheelCabins = Array.from({ length: cabins }, () => ({
             pose: {},
-            car: this.add.image(0, 0, 'moon-gondola').setDisplaySize(72, 72).setDepth(3),
-            gate: this.add.rectangle(0, 0, 35, 6, 0xeeba70).setDepth(4)
+            car: this.add.image(0, 0, 'moon-gondola').setDepth(3),
+            gate: this.add.rectangle(0, 0, 35, 6, 0xc65282).setDepth(4)
         }));
     }
 
@@ -86,39 +94,43 @@ export default class MoonMarbleScene extends MarbleScene {
         const art = this.make.graphics({ add: false });
         art.translateCanvas(160, 16);
         const footing = radius + 47;
-        art.fillStyle(0x010610, 0.45).fillEllipse(8, footing + 10, 292, 37);
-        art.fillStyle(0x493149, 0.86).fillRoundedRect(-132, footing - 10, 264, 24, 8);
-        art.lineStyle(3, 0xc68c64, 0.75).strokeRoundedRect(-132, footing - 10, 264, 24, 8);
+        art.fillStyle(0x382650, 0.24).fillEllipse(8, footing + 10, 292, 37);
+        art.fillStyle(0x685399).fillRoundedRect(-132, footing - 10, 264, 24, 8);
+        art.lineStyle(3, 0xc794c8).strokeRoundedRect(-132, footing - 10, 264, 24, 8);
         for (const direction of [-1, 1]) {
-            art.lineStyle(26, 0x452b41, 0.82).beginPath().moveTo(0, 0).lineTo(direction * 105, footing).strokePath();
-            art.lineStyle(11, 0xab725d, 0.82).beginPath().moveTo(0, 0).lineTo(direction * 105, footing).strokePath();
+            art.lineStyle(24, 0x654c91).beginPath().moveTo(0, 0).lineTo(direction * 105, footing).strokePath();
+            art.lineStyle(9, 0xa47fbe).beginPath().moveTo(0, 0).lineTo(direction * 105, footing).strokePath();
         }
         art.generateTexture('moon-wheel-support', 320, footing + 46).clear();
 
         const rotor = art;
         const center = Math.ceil(radius + 10);
         rotor.translateCanvas(center, center);
-        rotor.lineStyle(17, 0xffb35a, 0.13).strokeCircle(0, 0, radius);
-        rotor.lineStyle(8, 0x905a58, 1).strokeCircle(0, 0, radius);
-        rotor.lineStyle(3, 0xffcf7f, 0.9).strokeCircle(0, 0, radius);
+        rotor.lineStyle(16, 0x9d3f72).strokeCircle(0, 0, radius);
+        rotor.lineStyle(10, 0xe778a4).strokeCircle(0, 0, radius);
         for (let index = 0; index < cabins; index++) {
             const angle = Math.PI * 2 * index / cabins;
             const endX = Math.cos(angle) * radius;
             const endY = Math.sin(angle) * radius;
-            rotor.lineStyle(6, 0xd78c68, 0.76).beginPath().moveTo(0, 0).lineTo(endX, endY).strokePath();
+            rotor.lineStyle(6, 0xbb578b).beginPath().moveTo(0, 0).lineTo(endX, endY).strokePath();
         }
         for (let index = 0; index < cabins * 4; index++) {
             const angle = Math.PI * 2 * index / (cabins * 4);
             const bulbX = Math.cos(angle) * radius;
             const bulbY = Math.sin(angle) * radius;
-            rotor.fillStyle(0xffbb68, 0.2).fillCircle(bulbX, bulbY, 7);
-            rotor.fillStyle(0xffde9a, 0.94).fillCircle(bulbX, bulbY, 2.7);
+            rotor.fillStyle(0xffdf9a).fillCircle(bulbX, bulbY, 3);
         }
-        rotor.fillStyle(0x6e4050).fillCircle(0, 0, 24);
-        rotor.fillStyle(0xffc478).fillCircle(0, 0, 17);
-        rotor.fillStyle(0xffedb2).fillCircle(0, 0, 8);
+        rotor.fillStyle(0x9d3f72).fillCircle(0, 0, 24);
+        rotor.fillStyle(0xe778a4).fillCircle(0, 0, 19);
+        rotor.fillStyle(0xffedb2).fillCircle(0, 0, 6);
 
-        rotor.generateTexture('moon-wheel-rotor', center * 2, center * 2).destroy();
+        rotor.generateTexture('moon-wheel-rotor', center * 2, center * 2).clear();
+
+        art.fillStyle(0x54346a).fillRoundedRect(8, 18, 56, 34, 13);
+        art.fillStyle(0xe778a4).fillRoundedRect(8, 14, 56, 36, 13);
+        art.fillStyle(0xffbd84).fillRoundedRect(13, 20, 46, 27, 8);
+        art.fillStyle(0xffedb2).fillRoundedRect(17, 22, 17, 22, 4).fillRoundedRect(38, 22, 17, 22, 4);
+        art.generateTexture('moon-gondola', 72, 72).destroy();
     }
 
     updateTrackDetails(elapsed, alpha, viewTop, viewBottom, viewLeft, viewRight) {
@@ -180,14 +192,14 @@ export default class MoonMarbleScene extends MarbleScene {
             const track = this.addDecoration(this.add.graphics(), y - 16, y + 16);
             for (let x = 740; x <= 1290; x += 112) {
                 const tailX = x - 13 * direction;
-                track.lineStyle(5, 0x653b28, 0.33).beginPath().moveTo(tailX, y - 13).lineTo(x, y).lineTo(tailX, y + 13).strokePath();
+                track.lineStyle(5, 0xb497db, 0.55).beginPath().moveTo(tailX, y - 13).lineTo(x, y).lineTo(tailX, y + 13).strokePath();
             }
         }
         const { left, right } = corridorAt(finish, 'final');
         const width = right - left;
         const track = this.addDecoration(this.add.graphics(), finish - 42, finish + 20);
         track.fillStyle(0x050a17, 0.65).fillRoundedRect(left + 4, finish - 34, width - 8, 54, 10);
-        track.fillStyle(0xa96148).fillRoundedRect(left, finish - 40, width, 28, 9);
+        track.fillStyle(0x9b4c83).fillRoundedRect(left, finish - 40, width, 28, 9);
         track.lineStyle(3, 0xffdf9a, 1).strokeRoundedRect(left, finish - 40, width, 28, 9);
         for (let index = 0; index < 20; index++) {
             const tile = width / 20;
@@ -202,19 +214,22 @@ export default class MoonMarbleScene extends MarbleScene {
 
     createMoonTextures() {
         const g = this.make.graphics({ add: false });
-        if (!this.textures.exists('moon-shadow')) {
-            g.fillStyle(0x00030d, 0.14).fillEllipse(20, 9, 40, 18);
-            g.fillStyle(0x00030d, 0.22).fillEllipse(20, 9, 32, 13);
-            g.fillStyle(0x00030d, 0.34).fillEllipse(20, 9, 24, 9);
-            g.generateTexture('moon-shadow', 40, 18).clear();
+        if (!this.textures.exists('moon-ball-rim')) {
+            // Bake the rim and shadow together so each ball uses the same number of sprites.
+            g.fillStyle(0x140d26, 0.34).fillEllipse(39, 55, 59, 24);
+            g.fillStyle(0x140d26, 0.56).fillEllipse(38, 54, 48, 16);
+            g.fillStyle(0x251933).fillCircle(34, 34, 32);
+            g.fillStyle(0xffeed7).fillCircle(34, 34, 29.5);
+            g.fillStyle(0x403363).fillCircle(34, 34, 23.5);
+            g.generateTexture('moon-ball-rim', 68, 68).clear();
         }
 
         if (!this.textures.exists('moon-star')) {
-            g.fillStyle(0x3c1c15, 0.48).fillEllipse(35, 44, 56, 33);
-            g.fillStyle(0x6d331c).fillCircle(32, 34, 26);
-            g.fillStyle(0xc78940).fillCircle(32, 30, 26);
-            g.lineStyle(2, 0xffda8f).strokeCircle(32, 30, 24);
-            g.fillStyle(0x894c2a).fillCircle(32, 30, 21);
+            g.fillStyle(0x563963, 0.38).fillEllipse(35, 44, 56, 33);
+            g.fillStyle(0x8d325b).fillCircle(32, 34, 26);
+            g.fillStyle(0xdc6b8c).fillCircle(32, 30, 26);
+            g.lineStyle(2, 0xffd9df).strokeCircle(32, 30, 24);
+            g.fillStyle(0xaf3e65).fillCircle(32, 30, 21);
             const points = Array.from({ length: 10 }, (_, i) => {
                 const radius = i % 2 ? 10 : 22;
                 const angle = i * Math.PI / 5 - Math.PI / 2;
@@ -226,7 +241,7 @@ export default class MoonMarbleScene extends MarbleScene {
                 const b = points[(index + 1) % points.length];
                 g.fillStyle(reds[index]).fillTriangle(32, 30, a.x, a.y, b.x, b.y);
             }
-            g.lineStyle(1.5, 0xffc180).strokePoints(points, true);
+            g.lineStyle(1.5, 0xffc6cf).strokePoints(points, true);
             g.generateTexture('moon-star', 64, 64).clear();
         }
 
@@ -277,6 +292,10 @@ export default class MoonMarbleScene extends MarbleScene {
             const diameter = obstacle.length * 256 / 226;
             return this.add.image(x, y, 'moon-carousel').setDisplaySize(diameter, diameter).setRotation(obstacle.angle);
         }
+        if (obstacle.wallBerry) {
+            const size = obstacle.radius * 2;
+            return this.add.image(x, y, COURSE_ART, 'blueberry').setDisplaySize(size, size);
+        }
         if (obstacle.star) {
             const size = obstacle.radius * 2.45;
             return this.add.image(x, y, 'moon-star').setDisplaySize(size, size);
@@ -296,6 +315,6 @@ export default class MoonMarbleScene extends MarbleScene {
     }
 
     createBallShadow() {
-        return this.add.image(3, 10, 'moon-shadow').setDisplaySize(30, 13);
+        return this.add.image(0, 0, 'moon-ball-rim').setDisplaySize(34, 34);
     }
 }

@@ -19,8 +19,7 @@ export default class GameMenuController {
         const backButton = document.getElementById('game-menu-back');
         backButton.hidden = !chooseMap;
         backButton.textContent = '게임 선택';
-        document.getElementById('game-title').textContent = chooseMap ? '굴려굴려게임 맵 선택' : '게임 선택';
-        document.getElementById('game-eyebrow').textContent = 'JUDY’S PLAYROOM';
+        document.getElementById('game-title').textContent = chooseMap ? '맵 선택' : '게임 선택';
         document.getElementById('game-connection').textContent = '';
         document.getElementById('game-menu-error').textContent = '';
     }
