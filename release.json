@@ -1,5 +1,5 @@
 {
-  "version": "1.0.45",
+  "version": "1.0.46",
   "arch": "x64",
   "nodePath": "runtime/node-v24.13.0-win-x64/node.exe",
   "files": [
@@ -41,7 +41,7 @@
     },
     {
       "path": "node_modules/.package-lock.json",
-      "sha256": "a02fdd768308ac3de8e62cd4dcf83f43edf93b4a5788f70ca12e71cb12a49487"
+      "sha256": "133849b1d35cb5b5572b2c72e281dce8a8181f21ee68273761c7b84210d9339b"
     },
     {
       "path": "node_modules/accepts/HISTORY.md",
@@ -3993,11 +3993,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "295f7ebf2e4b523d3e1f380c28e24b3da96b03ac116e655420a7e8b3894edc5b"
+      "sha256": "431dc05695d6d391450313e04b03f67379d0e265f638cdbb62c29caba7cb7094"
     },
     {
       "path": "package.json",
-      "sha256": "88bc9a6a9bbee52b55836e789984c2f671c68898080ba845a5f5f34613015b01"
+      "sha256": "b33050bb47b2b01215af32ee239b4c6a17891bca5accc028fca56f93402ecf21"
     },
     {
       "path": "README.md",
@@ -4145,7 +4145,7 @@
     },
     {
       "path": "src/client/game/MarblePhysics.js",
-      "sha256": "499133064f6c8639dddd281d583217e5567d7c0c33a7c6067f38d72ed5849981"
+      "sha256": "9eedae1232cdb214429ba0442d89286c00be531bb82c930702118cbf59e1d338"
     },
     {
       "path": "src/client/game/marbleTrack.js",
@@ -4153,19 +4153,19 @@
     },
     {
       "path": "src/client/game/moonTrack.js",
-      "sha256": "bf516b523a4d941deae53e4bc0e08a7d7b37a50740904e59e0fcb9a750e97215"
+      "sha256": "a9f26ad0f6d3f3fcc0dbc53300beae6551412b75ed2118b0a1fb33428e23d2cb"
     },
     {
       "path": "src/client/game/scenes/game/MarbleScene.js",
-      "sha256": "ec4b08d1147c64f0c1be40e1f90840440178bd2e73cc3203265cbd13db56e3a2"
+      "sha256": "c99ea68879c556c9e4b849cfe4babc68b99028fc50de8d45d337f48a28afb406"
     },
     {
       "path": "src/client/game/scenes/game/moonDeck.js",
-      "sha256": "9ca45b6e9719b431569c3df22dd7ab5ca363370ee71d894ab9d770beb1bd71d7"
+      "sha256": "f68dcfa7c599dbc92e6a0133e8aedbcc636e353a791dc87d7daf81bb43b5f68f"
     },
     {
       "path": "src/client/game/scenes/game/MoonMarbleScene.js",
-      "sha256": "bb7f0719e85d4d43bd549c8ee6941dfc70d56b61be0f4923dd6e67f550a94804"
+      "sha256": "4758dee958bf52f5a4f5011d6460e73f6f06c3e3b37288f9e6bea863b5bb69d8"
     },
     {
       "path": "src/client/game/scenes/game/SceneGame.js",
@@ -4193,7 +4193,7 @@
     },
     {
       "path": "src/client/index.html",
-      "sha256": "0475f31b16f5ecf47746a219d4b9ab09e8510b68fdcbe6cfe743700d49dfb19d"
+      "sha256": "176a59d329eaef31f483ba38cc9538eb93b4dc9a0769bb1cf4a34b126b869aaa"
     },
     {
       "path": "src/client/lib/phaser.js",
