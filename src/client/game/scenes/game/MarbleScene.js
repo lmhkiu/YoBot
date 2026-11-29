@@ -149,7 +149,6 @@ export default class MarbleScene extends Phaser.Scene {
                 actor = this.add.container(ball.x, ball.y, shadow ? [shadow, image, label] : [image, label]).setDepth(5);
                 actor.marbleImage = image;
                 this.worldLayer.add(actor);
-                actor.rollDirection = 1;
                 this.actors.set(ball.key, actor);
                 this.avatarTextures.get(ball).then(key => {
                     if (key && this.actors.get(ball.key) === actor && image.scene) image.setTexture(key).clearTint().setDisplaySize(28, 28);
@@ -174,29 +173,18 @@ export default class MarbleScene extends Phaser.Scene {
                 actor.lastPortal = ball.lastPortal;
                 actor.portalNoticeUntil = _time + 1400;
             }
-            const previousX = actor.x;
-            const previousY = actor.y;
             if (!ball.rank) {
                 actor.x = Phaser.Math.Linear(ball.previousX, ball.x, alpha);
                 actor.y = Phaser.Math.Linear(ball.previousY, ball.y, alpha);
+                actor.marbleImage.rotation = Phaser.Math.Linear(ball.previousAngle, ball.angle, alpha);
                 if (state.phase === 'racing' && (!firstLive || ball.progress > firstLive.target.progress)) firstLive = actor;
             }
             if(ball.rank) {
                 actor.exitAt ??= _time;
                 const falling = (_time - actor.exitAt) / 1000;
                 actor.x=ball.x;actor.y=ball.y+falling*700;actor.setVisible(falling<0.7);
+                if (actor.visible) actor.marbleImage.rotation = ball.angle + ball.spin * falling;
             } else actor.setVisible(true);
-            if (!state.paused && actor.visible && !actor.warped) {
-                const dx = actor.x - previousX;
-                const dy = actor.y - previousY;
-                const horizontalDistanceSquared = dx * dx;
-                const distanceSquared = horizontalDistanceSquared + dy * dy;
-                if (distanceSquared > 0) {
-                    if (horizontalDistanceSquared * 16 > distanceSquared) actor.rollDirection = Math.sign(dx);
-                    const image = actor.marbleImage;
-                    image.rotation += actor.rollDirection * Math.sqrt(distanceSquared) / (image.displayWidth / 2);
-                }
-            }
             this.mapDots.get(key).setPosition(this.mapX - 15 + ball.x / this.map.width * 30,
                 this.mapTop + Phaser.Math.Clamp(ball.progress / this.map.progressLength, 0, 1) * this.mapHeight).setAlpha(ball.rank ? 0 : 1);
         }

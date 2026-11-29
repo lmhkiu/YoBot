@@ -5,17 +5,42 @@ const WOOD_WIDTH = 512;
 const WOOD_HEIGHT = 256;
 const WOOD_STEP_X = WOOD_WIDTH - 1;
 const WOOD_STEP_Y = WOOD_HEIGHT - 1;
-export const RAIL_REPEAT = 82;
+const RAIL_REPEAT = 82;
+const RAIL_HEIGHT = 59;
+
+function drawRail(context, atlas, edge) {
+    const { dx, dy, end, length } = edge;
+    context.save();
+    // Shear slices along the boundary to keep the moulding continuous through bends.
+    context.transform(-dx / length, -dy / length, Math.sign(dy), dy === 0 ? -Math.sign(dx) : 0, end.x, end.y);
+    let offset = 0;
+    let phase = edge.phase;
+    while (offset < length - 0.000001) {
+        const width = Math.min(length - offset, RAIL_REPEAT - phase);
+        context.drawImage(atlas, phase * 88 / RAIL_REPEAT, 260, width * 88 / RAIL_REPEAT, 80,
+            offset, -RAIL_HEIGHT * 0.87, width + 0.8, RAIL_HEIGHT);
+        offset += width;
+        phase = 0;
+    }
+    context.restore();
+}
 
 export function bakeMoonDeck(scene, boundary, atlas, height) {
     const path = new Path2D();
     path.moveTo(boundary[0].x, boundary[0].y);
     const edges = [];
+    let distance = 0;
     for (let index = 1; index < boundary.length; index++) {
         const start = boundary[index - 1];
         const end = boundary[index];
         path.lineTo(end.x, end.y);
-        if (start.x !== end.x || start.y !== end.y) edges.push({ start, end });
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const length = Math.hypot(dx, dy);
+        if (!length) continue;
+        distance += length;
+        const phase = (RAIL_REPEAT - distance % RAIL_REPEAT) % RAIL_REPEAT;
+        edges.push({ start, end, dx, dy, length, phase });
     }
     const outline = new Path2D(path);
     outline.closePath();
@@ -61,22 +86,7 @@ export function bakeMoonDeck(scene, boundary, atlas, height) {
         context.lineWidth = 15;
         context.lineJoin = 'round';
         context.stroke(path);
-        for (const { start, end } of nearbyEdges) {
-            const dx = end.x - start.x;
-            const dy = end.y - start.y;
-            const length = Math.hypot(dx, dy);
-            const repeats = Math.max(1, Math.round(length / RAIL_REPEAT));
-            const width = length / repeats + 1;
-            const angle = Math.atan2(-dy, -dx);
-            for (let repeat = 0; repeat < repeats; repeat++) {
-                const fraction = (repeat + 0.5) / repeats;
-                context.save();
-                context.translate(start.x + dx * fraction, start.y + dy * fraction);
-                context.rotate(angle);
-                context.drawImage(atlas, 0, 260, 88, 80, -width / 2, -59 * 0.22, width, 59);
-                context.restore();
-            }
-        }
+        for (const edge of nearbyEdges) drawRail(context, atlas, edge);
         const key = `moon-deck-${chunks.length}`;
         scene.textures.addCanvas(key, canvas);
         const image = scene.add.image(left, top, key).setOrigin(0).setScale(1 / SCALE);

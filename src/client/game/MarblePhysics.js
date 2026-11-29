@@ -2,6 +2,9 @@ import { getMarbleTrack } from './marbleTrack.js';
 import { gondolaPose } from './ferrisWheel.js';
 
 const STEP = 1 / 60;
+const SURFACE_FRICTION = 0.075;
+const MARBLE_FRICTION = 0.04;
+const SPIN_DRAG = 0.12;
 
 export default class MarblePhysics {
     constructor(roster, obstacles, random = Math.random, map = getMarbleTrack()) {
@@ -20,7 +23,8 @@ export default class MarblePhysics {
             [columns[columnIndex], columns[choice]] = [columns[choice], columns[columnIndex]];
             const x = 100 + columns[columnIndex] * 40 + (this.random() - 0.5) * 12;
             const y = 210 - Math.floor(i / columns.length) * 40 + (this.random() - 0.5) * 10;
-            return { ...person, x, y, vx: (this.random() - 0.5) * 140, vy: 0, section: 'entry',
+            const vx = (this.random() - 0.5) * 140;
+            return { ...person, x, y, vx, vy: 0, spin: vx * 0.35 / map.radius, angle: 0, previousAngle: 0, section: 'entry',
                 color: i % 12, rank: null, time: null, progress: y, progressAt: 0, furthestProgress: 0 };
         });
         for (const ball of balls) {
@@ -36,6 +40,7 @@ export default class MarblePhysics {
             for (const ball of this.state.balls) {
                 ball.previousX = ball.x;
                 ball.previousY = ball.y;
+                ball.previousAngle = ball.angle;
             }
             this.step(STEP);
             this.accumulator -= STEP;
@@ -48,6 +53,7 @@ export default class MarblePhysics {
         this.state.elapsed += dt;
         const live = this.state.balls.filter(ball => !ball.rank);
         const { radius: r, finish, sideways, sidewaysEntries, sectionTops, corridorAt, progressAt, portals, wheel } = this.map;
+        const spinRetention = 1 / (1 + SPIN_DRAG * dt);
         if (wheel) {
             for (let index = 0; index < this.gondolas.length; index++) gondolaPose(wheel, index, this.state.elapsed, this.gondolas[index]);
         }
@@ -66,6 +72,8 @@ export default class MarblePhysics {
                 }
                 continue;
             }
+            ball.angle += ball.spin * dt;
+            ball.spin *= spinRetention;
             let side = sideways?.[ball.section];
             if (side) {
                 ball.vx = side.direction * Math.min(600, side.direction * ball.vx + 440 * dt);
@@ -87,10 +95,10 @@ export default class MarblePhysics {
                 const rearWall = side.direction > 0 ? Math.max(side.startX, road.left) + r : Math.min(side.startX, road.right) - r;
                 if (side.direction * (ball.x - rearWall) < 0) {
                     ball.x = rearWall;
-                    ball.vx = side.direction * Math.abs(ball.vx) * 0.5;
+                    this.surfaceContact(ball, side.direction, 0, 0.5);
                 }
-                if (ball.y < side.top + r) { ball.y = side.top + r; ball.vy = Math.abs(ball.vy) * 0.6; }
-                if (ball.y > side.bottom - r) { ball.y = side.bottom - r; ball.vy = -Math.abs(ball.vy) * 0.6; }
+                if (ball.y < side.top + r) { ball.y = side.top + r; this.surfaceContact(ball, 0, 1, 0.6); }
+                if (ball.y > side.bottom - r) { ball.y = side.bottom - r; this.surfaceContact(ball, 0, -1, 0.6); }
                 if (side.direction * (ball.x - side.endX) >= 0) {
                     ball.section = side.to;
                     ball.vx *= 0.34;
@@ -100,23 +108,18 @@ export default class MarblePhysics {
             }
             if (!side) {
                 const road = corridorAt(ball.y, ball.section);
-                const before = corridorAt(ball.y - 1, ball.section), after = corridorAt(ball.y + 1, ball.section);
-                if (ball.x < road.left + r) {
-                    ball.x = road.left + r; const slope = (after.left - before.left) / 2;
-                    const norm = Math.hypot(1, slope), nx = 1 / norm, ny = -slope / norm;
-                    const speed = ball.vx * nx + ball.vy * ny;
-                    if (speed < 0) { ball.vx -= 1.5 * speed * nx; ball.vy -= 1.5 * speed * ny; }
-                }
-                if (ball.x > road.right - r) {
-                    ball.x = road.right - r; const slope = (after.right - before.right) / 2;
-                    const norm = Math.hypot(1, slope), nx = -1 / norm, ny = slope / norm;
-                    const speed = ball.vx * nx + ball.vy * ny;
-                    if (speed < 0) { ball.vx -= 1.5 * speed * nx; ball.vy -= 1.5 * speed * ny; }
+                const wall = ball.x < road.left + r ? 'left' : ball.x > road.right - r ? 'right' : null;
+                if (wall) {
+                    const inward = wall === 'left' ? 1 : -1;
+                    ball.x = road[wall] + inward * r;
+                    const slope = (corridorAt(ball.y + 1, ball.section)[wall] - corridorAt(ball.y - 1, ball.section)[wall]) / 2;
+                    const nx = inward / Math.hypot(1, slope), ny = -slope * nx;
+                    this.surfaceContact(ball, nx, ny, 0.5);
                 }
                 const top = sectionTops?.[ball.section];
                 if (top !== undefined && ball.y < top + r) {
                     ball.y = top + r;
-                    ball.vy = Math.abs(ball.vy) * 0.6;
+                    this.surfaceContact(ball, 0, 1, 0.6);
                 }
             }
             for (const obstacle of this.obstacles) {
@@ -177,8 +180,7 @@ export default class MarblePhysics {
                     const nx = distance > 0.001 ? (ball.x - other.x) / distance : 1, ny = distance > 0.001 ? (ball.y - other.y) / distance : 0;
                     const overlap = (r * 2 - distance) / 2;
                     ball.x += nx * overlap; ball.y += ny * overlap; other.x -= nx * overlap; other.y -= ny * overlap;
-                    const speed = (ball.vx - other.vx) * nx + (ball.vy - other.vy) * ny;
-                    if (speed < 0) { const impulse = -speed * 0.82; ball.vx += impulse * nx; ball.vy += impulse * ny; other.vx -= impulse * nx; other.vy -= impulse * ny; }
+                    this.marbleContact(ball, other, nx, ny);
                 }
             }
             const key = cx + ':' + cy; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(ball);
@@ -217,6 +219,7 @@ export default class MarblePhysics {
             ball.y = cabin.y;
             ball.vx = 0;
             ball.vy = 0;
+            ball.spin = 0;
             return;
         }
         const distance = Math.sqrt(distanceSquared);
@@ -258,8 +261,40 @@ export default class MarblePhysics {
         if (distance >= radius) return;
         const nx = distance > 0.001 ? dx / distance : 0, ny = distance > 0.001 ? dy / distance : -1;
         ball.x = x + nx * radius; ball.y = y + ny * radius;
-        const normalSpeed = (ball.vx - surfaceX) * nx + (ball.vy - surfaceY) * ny;
-        if (normalSpeed < 0) { ball.vx -= (1 + restitution) * normalSpeed * nx; ball.vy -= (1 + restitution) * normalSpeed * ny; }
+        this.surfaceContact(ball, nx, ny, restitution, surfaceX, surfaceY);
         ball.vx = Math.max(-550, Math.min(550, ball.vx)); ball.vy = Math.max(-500, Math.min(650, ball.vy));
+    }
+
+    surfaceContact(ball, nx, ny, restitution, surfaceX = 0, surfaceY = 0) {
+        const vx = ball.vx - surfaceX;
+        const vy = ball.vy - surfaceY;
+        const normalSpeed = vx * nx + vy * ny;
+        if (normalSpeed >= 0) return;
+        const normalImpulse = -(1 + restitution) * normalSpeed;
+        const radius = this.map.radius;
+        const slip = vy * nx - vx * ny - radius * ball.spin;
+        // A disk's inverse inertia contributes twice its inverse mass at the rim.
+        const limit = SURFACE_FRICTION * normalImpulse;
+        const tangentImpulse = Math.max(-limit, Math.min(limit, -slip / 3));
+        ball.vx += normalImpulse * nx - tangentImpulse * ny;
+        ball.vy += normalImpulse * ny + tangentImpulse * nx;
+        ball.spin -= 2 * tangentImpulse / radius;
+    }
+
+    marbleContact(ball, other, nx, ny) {
+        const vx = ball.vx - other.vx;
+        const vy = ball.vy - other.vy;
+        const normalSpeed = vx * nx + vy * ny;
+        if (normalSpeed >= 0) return;
+        const normalImpulse = -normalSpeed * 0.82;
+        const radius = this.map.radius;
+        const slip = vy * nx - vx * ny - radius * (ball.spin + other.spin);
+        const limit = MARBLE_FRICTION * normalImpulse;
+        const tangentImpulse = Math.max(-limit, Math.min(limit, -slip / 6));
+        const impulseX = normalImpulse * nx - tangentImpulse * ny;
+        const impulseY = normalImpulse * ny + tangentImpulse * nx;
+        const spinChange = 2 * tangentImpulse / radius;
+        ball.vx += impulseX; ball.vy += impulseY; ball.spin -= spinChange;
+        other.vx -= impulseX; other.vy -= impulseY; other.spin -= spinChange;
     }
 }

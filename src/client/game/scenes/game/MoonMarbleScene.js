@@ -1,9 +1,10 @@
 import MarbleScene from './MarbleScene.js';
 import { gondolaPose } from '../../ferrisWheel.js';
-import { bakeMoonDeck, RAIL_REPEAT } from './moonDeck.js';
+import { bakeMoonDeck } from './moonDeck.js';
 
 const ART = 'assets/game/marble/moon-park.webp';
 const COURSE_ART = 'moon-course';
+const WALL_SAMPLE_STEP = 10;
 const FONT = '"Malgun Gothic", sans-serif';
 
 export default class MoonMarbleScene extends MarbleScene {
@@ -24,7 +25,7 @@ export default class MoonMarbleScene extends MarbleScene {
         const { sideways: { side: east, return: west }, height, corridorAt } = this.map;
         const sample = (from, to, edge, section) => {
             const points = [];
-            for (let y = from; y < to; y += RAIL_REPEAT) points.push({ x: corridorAt(y, section)[edge], y });
+            for (let y = from; y < to; y += WALL_SAMPLE_STEP) points.push({ x: corridorAt(y, section)[edge], y });
             points.push({ x: corridorAt(to, section)[edge], y: to });
             return points;
         };
