@@ -1,5 +1,5 @@
 {
-  "version": "1.0.48",
+  "version": "1.0.49",
   "arch": "x64",
   "nodePath": "runtime/node-v24.13.0-win-x64/node.exe",
   "files": [
@@ -41,7 +41,7 @@
     },
     {
       "path": "node_modules/.package-lock.json",
-      "sha256": "09de4ada3173b1fe9a1be47c7bd0b77f7b88c36cd5dcd56d2947e9212a48f167"
+      "sha256": "e05c22675e008ba1a1a4ea7cde90113e597dead3061603d8c15c61698f6ec3cc"
     },
     {
       "path": "node_modules/accepts/HISTORY.md",
@@ -3993,11 +3993,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "c6cb34ed977584000ff2f950681c1fe80b348f1381e3f6ba8bedd05497f5f2dd"
+      "sha256": "15b27230ce602bf95ec46e701358b3fa5d1930d25281033cd50c13fe7766a860"
     },
     {
       "path": "package.json",
-      "sha256": "c7852cd50baacf7cbfacf044e5ff111cea1d299d56ba0b3da26d42d6227c0e70"
+      "sha256": "ec0b032b37e7230468f7078f607622e24b60ed77ba58653bf0e6330ebf3dbd10"
     },
     {
       "path": "README.md",
@@ -4169,7 +4169,7 @@
     },
     {
       "path": "src/client/game/OmokController.js",
-      "sha256": "6a66caa625993c5c88ee78314c633b46bb9dd27589c8b5a31dff0ca513cea7be"
+      "sha256": "b7e179deb568fc30f92837d3c375ca1adcfbd9ea81247b1790cafcbd4da78496"
     },
     {
       "path": "src/client/game/scenes/game/MarbleScene.js",
@@ -4205,11 +4205,11 @@
     },
     {
       "path": "src/client/index.css",
-      "sha256": "105dd84dab515cda4ec746c75fe63e998b2ac357575391472e43b6959b540c2f"
+      "sha256": "874741fe3f3893094725ba07d3ff877ae319be634eee8b285847c4699f91f811"
     },
     {
       "path": "src/client/index.html",
-      "sha256": "9709d4819d2c77a3d518064a9fbf3ed4340e97130a5fabe698648531317ef0bc"
+      "sha256": "8af1aacd247b58b3fca056fb76eaec638062449b6cca6eb994c3fb6a5bac246b"
     },
     {
       "path": "src/client/lib/phaser.js",
@@ -4225,7 +4225,7 @@
     },
     {
       "path": "src/server/chat/ChatHub.js",
-      "sha256": "3f9425cbed8f135f551077d0d5a829c6596b1498af86d97b9be1e95f236790c5"
+      "sha256": "a4f191875ed4e7a808fa2a952c939fea34ce26aef3857ad5d79d04df5fce44b4"
     },
     {
       "path": "src/server/chat/chzzk/ChzzkScrapper.js",
@@ -4257,7 +4257,7 @@
     },
     {
       "path": "src/server/game/OmokGame.js",
-      "sha256": "db407b6a405b4751ab1b91ca5c68207e3c9fbb28cac6df90b9df07cb79e95507"
+      "sha256": "243377d070b4f989605ac7a0bcb72c9a36ea30e309468bfc0db21d859436d7b3"
     },
     {
       "path": "src/server/gist/GistBackup.js",
