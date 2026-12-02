@@ -330,7 +330,7 @@ export default class GameController {
         set('game-health', state.entrants + ' / ' + state.track.maxPlayers + '명');
         set('game-wave', state.elapsed.toFixed(1) + '초');
         set('game-blocked', state.results.length + ' / ' + state.balls.length);
-        const phase = { idle: '', recruiting: '채팅 !참가 / !참여로 접수 중',
+        const phase = { idle: '', recruiting: '채팅 !참가 / !참여 / !join으로 접수 중',
             racing: '', finished: state.timedOut ? '제한 시간 종료' : '1등 · ' + (state.results[0]?.nickname || '') };
         set('game-phase', state.paused ? '일시정지 · 계속하기를 눌러 주세요.' : phase[state.phase]);
         this.updateRoster(state.roster, this.canControl && state.phase === 'racing', state.results);

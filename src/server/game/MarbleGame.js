@@ -62,7 +62,7 @@ export default class MarbleGame {
             Array.from(content.matchAll(/\{:([^:]+):\}/g)).some(([, name]) => person.metadata.emojis?.[name] === DEVELOPER_CHZZK_JOIN_EMOTE);
         const soopDeveloperJoin = person.platform === 'soop' && person.userId === DEVELOPER_SOOP_ID &&
             person.kind === 'text' && (content.match(/\/[^/\r\n]+\//g)?.includes(DEVELOPER_SOOP_JOIN_EMOTE) ?? false);
-        if (!chzzkDeveloperJoin && !soopDeveloperJoin && !['!참여', '!참가'].includes(content)) return;
+        if (!chzzkDeveloperJoin && !soopDeveloperJoin && !['!참여', '!참가', '!join'].includes(content.toLowerCase())) return;
         const key = person.platform + ':' + person.userId;
         if (!this.entrants.has(key) && this.entrants.size >= this.maxPlayers) return;
         const existing = this.entrants.get(key);

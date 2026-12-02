@@ -77,6 +77,9 @@
                 <button type="button" id="game-open-maps" class="game-card game-card-hero">
                     <strong>굴려굴려게임</strong><span class="game-card-action">맵 고르기 <span aria-hidden="true">→</span></span>
                 </button>
+                <button type="button" id="game-open-omok" class="game-card omok-card">
+                    <strong>오목오목</strong><span class="game-card-action">게임 열기 <span aria-hidden="true">→</span></span>
+                </button>
             </div>
             <div id="game-map-selection" class="game-cards" hidden>
                 <button type="button" class="game-card marble-card" data-map-select="marble">
@@ -87,6 +90,36 @@
                 </button>
             </div>
             <p id="game-menu-error" role="status"></p>
+        </section>
+        <section id="omok-play" hidden>
+            <div class="omok-layout">
+                <div class="omok-board-area">
+                    <div id="omok-board" aria-label="오목판"></div>
+                    <div id="omok-celebration" aria-hidden="true" hidden>
+                        <div id="omok-confetti"></div>
+                        <div class="omok-victory-banner">
+                            <span>승리를 축하합니다!</span>
+                            <strong id="omok-victory-title"></strong>
+                        </div>
+                    </div>
+                </div>
+                <aside class="omok-controls">
+                    <h2 id="omok-phase" role="status">서버 연결 중…</h2>
+                    <p>스트리머 ● 흑돌 · 시청자 ○ 백돌</p>
+                    <p>시청자 차례에 빈 교차점 번호를 채팅에 입력하세요. 차례마다 각 시청자의 첫 유효표 한 장만 집계됩니다.</p>
+                    <p id="omok-time"></p>
+                    <div id="omok-roulette" hidden>
+                        <span id="omok-roulette-title">미니 룰렛</span>
+                        <div id="omok-wheel-frame" aria-hidden="true">
+                            <div id="omok-wheel"></div>
+                        </div>
+                        <strong id="omok-result" role="status"></strong>
+                    </div>
+                    <p id="omok-total"></p>
+                    <ul id="omok-candidates" aria-label="번호별 득표 확률"></ul>
+                    <button id="omok-reset" type="button" disabled>새 경기</button>
+                </aside>
+            </div>
         </section>
         <div id="game-play" hidden>
         <p id="game-control-warning" role="status" hidden>다른 YoBot 탭 또는 창에서 게임을 조작 중입니다. 이 화면에서 진행하려면 ‘조작권 가져오기’를 누르세요.</p>

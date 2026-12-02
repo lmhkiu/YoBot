@@ -186,7 +186,7 @@ body { display: flex; height: 100vh; margin: 0; overflow: hidden; background: #2
 .chat-message-nickname{
     flex: 0 0 auto;
     
-    font-size: 14px;
+    font-size: calc(14px + 2pt);
     font-weight: 500;
     text-align: left;
     color: #ffffff;
@@ -196,7 +196,7 @@ body { display: flex; height: 100vh; margin: 0; overflow: hidden; background: #2
     
     flex: 1 1 auto; /* 채팅 내용이 가로로 길어질 수 있으므로 flex: 1 1 auto로 설정 */
 
-    font-size: 14px;
+    font-size: calc(14px + 2pt);
     text-align: left;
     word-wrap: break-word;  
     color: #dfe2ea;
@@ -500,4 +500,211 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
     .marble-toolbar { grid-area: 2 / 2; }
     #marble-results { grid-area: 3 / 2; padding: 9px; }
     #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden])) .game-lineup { grid-area: 4 / 1 / 5 / -1; }
+}
+
+.omok-card {
+    min-height: clamp(150px, 22cqi, 250px);
+    background: linear-gradient(115deg, #f5e5c8, #e6bd80);
+    border-color: #c3935d;
+}
+.omok-card::after { display: none; }
+.omok-card strong { color: #4b2a19; }
+
+.omok-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 640px) minmax(165px, 230px);
+    align-items: start;
+    gap: 16px;
+    color: #ffedda;
+}
+#omok-board {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 7px;
+    container-type: inline-size;
+    background: linear-gradient(130deg, #f1cf94, #d7a662);
+    box-shadow: 0 6px 20px #0005, inset 0 0 0 1px #7b5128;
+}
+#omok-board::before {
+    content: '';
+    position: absolute;
+    inset: calc(100% / 30);
+    border-right: 1px solid #765029;
+    border-bottom: 1px solid #765029;
+    background-image: linear-gradient(to right, #765029 1px, transparent 1px),
+                      linear-gradient(to bottom, #765029 1px, transparent 1px);
+    background-size: calc(100% / 14) calc(100% / 14);
+}
+#omok-board button {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: calc(100% / 15);
+    height: calc(100% / 15);
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: transparent;
+    color: #613b20;
+    font: 650 clamp(7px, 2.4cqi, 14px) / 1 system-ui, sans-serif;
+    text-shadow: 0 0 2px #f5d59d, 0 0 3px #f5d59d, 0 0 3px #f5d59d;
+    opacity: 1;
+}
+#omok-board button:not(:disabled) { cursor: pointer; }
+#omok-board button:not(:disabled):hover { background: #2c211c40; }
+#omok-board button:focus-visible { outline: 2px solid #582a16; z-index: 1; }
+#omok-board button[data-stone="1"], #omok-board button[data-stone="2"] {
+    width: 5.5%;
+    height: 5.5%;
+    box-shadow: 0 2px 3px #33201155;
+}
+#omok-board button[data-stone="1"] { background: radial-gradient(circle at 35% 29%, #535052, #100f11 72%); }
+#omok-board button[data-stone="2"] { background: radial-gradient(circle at 35% 29%, #fff, #e4dccc 80%); }
+#omok-board .omok-selected { outline: 2px solid #9a3c24; }
+#omok-board .omok-winning-stone::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 2px solid #fff1a0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #754713, 0 0 8px 2px #ffb640b3;
+    animation: omok-winning-stone-in 220ms ease-out var(--omok-stone-delay) both;
+}
+@keyframes omok-winning-stone-in {
+    from { opacity: 0; transform: scale(1.5); }
+    to { opacity: 1; transform: scale(1); }
+}
+.omok-board-area { position: relative; min-width: 0; }
+#omok-celebration {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 7px;
+    pointer-events: none;
+    container-type: inline-size;
+}
+.omok-victory-banner {
+    position: absolute;
+    z-index: 1;
+    top: 8%;
+    left: 50%;
+    width: max-content;
+    max-width: 90%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    padding: 0.55em 1.2em;
+    border: 2px solid #efc479;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #512c21, #2d1a16);
+    box-shadow: 0 6px 22px #2c160971;
+    color: #fff3d5;
+    text-align: center;
+    font-size: clamp(22px, 7cqi, 48px);
+    line-height: 1.2;
+    animation: omok-victory-in 420ms cubic-bezier(0.2, 0.85, 0.35, 1.2) var(--omok-celebration-delay, 0ms) both;
+}
+.omok-banner-bottom .omok-victory-banner { top: auto; bottom: 8%; }
+.omok-victory-banner span {
+    display: block;
+    margin-bottom: 0.35em;
+    color: #f5ce85;
+    font-size: 0.48em;
+    font-weight: 700;
+}
+.omok-victory-banner strong { display: block; }
+#omok-confetti { position: absolute; inset: 0; }
+#omok-confetti i {
+    position: absolute;
+    top: -12px;
+    width: 7px;
+    height: 12px;
+    border-radius: 2px;
+    animation: omok-confetti-fall 1750ms ease-in both;
+}
+#omok-confetti i:nth-child(even) { width: 9px; height: 6px; }
+@keyframes omok-victory-in {
+    from { opacity: 0; transform: translate(-50%, -16px) scale(0.78); }
+    to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+@keyframes omok-confetti-fall {
+    0% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+    12% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--confetti-drift), 94cqi) rotate(560deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #omok-board .omok-winning-stone::after { animation: none; }
+    .omok-victory-banner { animation: none; }
+    #omok-confetti { display: none; }
+}
+.omok-controls {
+    padding: 14px;
+    border: 1px solid #886760;
+    border-radius: 8px;
+    background: #392b30;
+    line-height: 1.5;
+    font-size: 14px;
+}
+.omok-controls h2 { margin: 0; font-size: 18px; }
+.omok-controls button {
+    border: 1px solid #b9876a;
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: inherit;
+    background: #634237;
+    font: inherit;
+}
+#omok-time { color: #ffdba0; font-weight: 700; }
+#omok-roulette {
+    padding: 8px;
+    border: 1px solid #b9876a;
+    border-radius: 6px;
+    text-align: center;
+}
+#omok-wheel-frame {
+    position: relative;
+    width: min(100%, 180px);
+    aspect-ratio: 1;
+    margin: 16px auto 8px;
+}
+#omok-wheel-frame::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 9px solid transparent;
+    border-top: 18px solid #fff0c1;
+    filter: drop-shadow(0 1px 1px #271a12);
+}
+#omok-wheel {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px #efc995, 0 2px 6px #1b1014;
+}
+#omok-wheel::after {
+    content: '';
+    position: absolute;
+    inset: 44%;
+    border-radius: 50%;
+    background: #efc995;
+    box-shadow: 0 0 0 2px #4c321e;
+}
+#omok-wheel span {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    color: #fff6e6;
+    font-size: 12px;
+    font-weight: 800;
+    text-shadow: 0 1px 2px #160e0d;
+}
+#omok-result { display: block; color: #ffdc95; font-size: 22px; font-variant-numeric: tabular-nums; }
+#omok-candidates { max-height: 165px; overflow: auto; padding-left: 22px; }
+@media (max-width: 950px) {
+    .omok-layout { grid-template-columns: minmax(0, 640px); }
 }

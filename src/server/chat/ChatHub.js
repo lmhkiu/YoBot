@@ -7,6 +7,7 @@ import SoopScraper from './soop/SoopScrapper.js';
 import TwitchScrapper from './twitch/TwitchScrapper.js';
 import config from '../../../config.js';
 import MarbleGame from '../game/MarbleGame.js';
+import OmokGame from '../game/OmokGame.js';
 import WebSocket, { WebSocketServer } from 'ws';
 
 export default class ChatHub {
@@ -85,6 +86,16 @@ export default class ChatHub {
             ws.historyUser = query.get('history') === '1' ? { platform: query.get('platform'), userId: query.get('userId') } : null;
             console.log('chatDisplay 클라이언트 연결됨');
             this.clients.push(ws);
+            ws.omokClient = query.get('game') === 'omok';
+            if (ws.omokClient) {
+                const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+                if (local && !this.omokHost) {
+                    this.omokHost = ws;
+                    this.omok = new OmokGame(state => this.sendOmokState(state));
+                } else {
+                    this.sendOmokState(this.omok?.snapshot());
+                }
+            }
             if (ws.gameClient && this.game) this.sendGameState(this.game.snapshot());
 
             this.clientLastSeen.set(ws, 0);
@@ -95,6 +106,12 @@ export default class ChatHub {
                 let data;
                 try { data = JSON.parse(message); } catch { return; }
                 if (!data || typeof data !== 'object') return;
+                if (ws.omokClient) {
+                    if (ws === this.omokHost && data.messageType === 'omok_action') {
+                        this.omok?.action(data.action, data.number);
+                    }
+                    return;
+                }
                 if (data.messageType === 'marble_action') {
                     if (data.action === 'take_control') {
                         if (ws.localGameClient && this.game && this.game.state.phase !== 'racing') {
@@ -149,6 +166,12 @@ export default class ChatHub {
 
             ws.on('close', () => {
                 this.clients = this.clients.filter(client => client !== ws);
+                if (ws === this.omokHost) {
+                    this.omok?.destroy();
+                    this.omok = null;
+                    this.omokHost = null;
+                    this.sendOmokState(null);
+                }
                 if (this.gameHost === ws) {
                     this.gameHost = this.clients.find(client => client.localGameClient && client.readyState === WebSocket.OPEN) ?? null;
                     if (this.game?.state.phase === 'racing') this.game.abortRace();
@@ -218,6 +241,7 @@ export default class ChatHub {
         console.log('Broadcasting message:', message);
 
         this.game?.acceptChat(message);
+        this.omok?.acceptChat(message);
         const historyUser = this.historyStore?.record(message);
         const messageWithId = {
             ...message,
@@ -234,7 +258,7 @@ export default class ChatHub {
 
         this.clients.forEach(client => {
             if (client.readyState === WebSocket.OPEN) {
-                if (client.gameClient) return;
+                if (client.gameClient || client.omokClient) return;
                 if (client.historyUser) {
                     if (historyUser && client.historyUser.platform === historyUser.platform && client.historyUser.userId === historyUser.userId) {
                         client.send(JSON.stringify({ messageType: 'history_changed' }));
@@ -245,6 +269,16 @@ export default class ChatHub {
                 this.clientLastSeen.set(client, Date.now());
             }
         });
+    }
+
+    sendOmokState(state) {
+        for (const client of this.clients) {
+            if (client.omokClient && client.readyState === WebSocket.OPEN) {
+                client.send(JSON.stringify({
+                    messageType: 'omok_state', state: state ?? null, canControl: client === this.omokHost
+                }));
+            }
+        }
     }
 
     sendGameState(state) {
@@ -299,6 +333,7 @@ export default class ChatHub {
     destroy() {
         console.log('ChatHub 자원 해제 시작...');
         this.destroyed = true;
+        this.omok?.destroy();
         this.game?.destroy();
         this.cancelShutdownTimer();
         this.onShutdownCallback = null;
