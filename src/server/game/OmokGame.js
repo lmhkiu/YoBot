@@ -1,7 +1,7 @@
 import { normalizeHistoryMessage } from '../history/normalizeHistoryMessage.js';
 
 const SIZE = 15;
-const VOTE_MS = 15000;
+const TURN_MS = 20000;
 const ROULETTE_MS = 2800;
 const ROULETTE_HOLD_MS = 650;
 
@@ -15,10 +15,10 @@ export default class OmokGame {
         this.destroy();
         this.state = {
             board: Array(SIZE * SIZE).fill(0), phase: 'streamer',
-            deadline: 0, winner: null, winningLine: [], selected: null, spin: null
+            deadline: 0, winner: null, winningLine: [], lastMove: null, selected: null, spin: null
         };
         this.ballots = new Map();
-        this.emit();
+        this.startTurn(1);
     }
 
     snapshot() {
@@ -36,15 +36,17 @@ export default class OmokGame {
     action(action, number) {
         if (action === 'reset') this.reset();
         if (action === 'move' && this.state.phase === 'streamer' &&
+            Date.now() < this.state.deadline &&
             Number.isInteger(number) && this.state.board[number - 1] === 0) this.place(number, 1);
     }
 
-    startVote() {
-        this.ballots.clear();
-        this.state.spin = null;
-        this.state.phase = 'voting';
-        this.state.deadline = Date.now() + VOTE_MS;
-        this.timer = setTimeout(() => this.finishVote(), VOTE_MS);
+    startTurn(stone) {
+        this.state.phase = stone === 1 ? 'streamer' : 'voting';
+        this.state.deadline = Date.now() + TURN_MS;
+        this.timer = setTimeout(() => {
+            if (stone === 1) this.placeRandom(1);
+            else this.finishVote();
+        }, TURN_MS);
         this.emit();
     }
 
@@ -64,8 +66,7 @@ export default class OmokGame {
         const { candidates, total } = this.snapshot();
         this.state.deadline = 0;
         if (!total) {
-            const empty = this.state.board.flatMap((stone, index) => stone === 0 ? [index + 1] : []);
-            this.place(empty[Math.floor(Math.random() * empty.length)], 2);
+            this.placeRandom(2);
             return;
         }
         const ticket = Math.floor(Math.random() * total);
@@ -85,10 +86,18 @@ export default class OmokGame {
         this.emit();
     }
 
+    placeRandom(stone) {
+        const empty = this.state.board.flatMap((value, index) => value === 0 ? [index + 1] : []);
+        this.place(empty[Math.floor(Math.random() * empty.length)], stone);
+    }
+
     place(number, stone) {
+        clearTimeout(this.timer);
+        this.timer = null;
         const { board } = this.state;
         board[number - 1] = stone;
         this.state.deadline = 0;
+        this.state.lastMove = number;
         this.state.selected = stone === 2 ? number : null;
         if (stone === 1) {
             this.ballots.clear();
@@ -102,11 +111,9 @@ export default class OmokGame {
         } else if (board.every(Boolean)) {
             this.state.phase = 'finished';
             this.state.winner = 0;
-        } else if (stone === 1) {
-            this.startVote();
-            return;
         } else {
-            this.state.phase = 'streamer';
+            this.startTurn(stone === 1 ? 2 : 1);
+            return;
         }
         this.emit();
     }
@@ -134,5 +141,6 @@ export default class OmokGame {
 
     destroy() {
         clearTimeout(this.timer);
+        this.timer = null;
     }
 }

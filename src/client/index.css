@@ -510,11 +510,19 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
 .omok-card::after { display: none; }
 .omok-card strong { color: #4b2a19; }
 
+#omok-play {
+    flex: 1 0 0;
+    min-height: 0;
+    container-type: size;
+}
 .omok-layout {
+    --omok-gap: clamp(12px, 1.6cqw, 24px);
+    --omok-status-width: clamp(168px, 18cqw, 240px);
+    --omok-board-size: min(calc(100cqw - var(--omok-status-width) - var(--omok-gap)), max(400px, 100cqh));
     display: grid;
-    grid-template-columns: minmax(0, 640px) minmax(165px, 230px);
-    align-items: start;
-    gap: 16px;
+    grid-template-columns: var(--omok-board-size) minmax(0, 1fr);
+    grid-template-rows: var(--omok-board-size);
+    gap: var(--omok-gap);
     color: #ffedda;
 }
 #omok-board {
@@ -548,7 +556,7 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
     padding: 0;
     background: transparent;
     color: #613b20;
-    font: 650 clamp(7px, 2.4cqi, 14px) / 1 system-ui, sans-serif;
+    font: 650 clamp(7px, 2.4cqi, 17px) / 1 system-ui, sans-serif;
     text-shadow: 0 0 2px #f5d59d, 0 0 3px #f5d59d, 0 0 3px #f5d59d;
     opacity: 1;
 }
@@ -562,7 +570,7 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
 }
 #omok-board button[data-stone="1"] { background: radial-gradient(circle at 35% 29%, #535052, #100f11 72%); }
 #omok-board button[data-stone="2"] { background: radial-gradient(circle at 35% 29%, #fff, #e4dccc 80%); }
-#omok-board .omok-selected { outline: 2px solid #9a3c24; }
+#omok-board .omok-selected { outline: 2px solid #b92e23; outline-offset: 1px; }
 #omok-board .omok-winning-stone::after {
     content: '';
     position: absolute;
@@ -641,14 +649,17 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
     #omok-confetti { display: none; }
 }
 .omok-controls {
-    padding: 14px;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: clamp(14px, 2cqw, 26px);
     border: 1px solid #886760;
     border-radius: 8px;
     background: #392b30;
     line-height: 1.5;
-    font-size: 14px;
+    font-size: clamp(14px, 1.5cqw, 17px);
 }
-.omok-controls h2 { margin: 0; font-size: 18px; }
+.omok-controls h2 { margin: 0; font-size: clamp(18px, 2.4cqw, 26px); }
 .omok-controls button {
     border: 1px solid #b9876a;
     border-radius: 6px;
@@ -666,7 +677,7 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
 }
 #omok-wheel-frame {
     position: relative;
-    width: min(100%, 180px);
+    width: min(100%, 220px);
     aspect-ratio: 1;
     margin: 16px auto 8px;
 }
@@ -705,6 +716,6 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
 }
 #omok-result { display: block; color: #ffdc95; font-size: 22px; font-variant-numeric: tabular-nums; }
 #omok-candidates { max-height: 165px; overflow: auto; padding-left: 22px; }
-@media (max-width: 950px) {
-    .omok-layout { grid-template-columns: minmax(0, 640px); }
+@container (max-width: 540px) {
+    .omok-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
 }

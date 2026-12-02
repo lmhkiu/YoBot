@@ -87,11 +87,10 @@ export default class ChatHub {
             console.log('chatDisplay 클라이언트 연결됨');
             this.clients.push(ws);
             ws.omokClient = query.get('game') === 'omok';
+            ws.localOmokClient = ws.omokClient && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
             if (ws.omokClient) {
-                const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
-                if (local && !this.omokHost) {
-                    this.omokHost = ws;
-                    this.omok = new OmokGame(state => this.sendOmokState(state));
+                if (ws.localOmokClient && !this.omokHost && !this.destroyed) {
+                    this.startOmok(ws);
                 } else {
                     this.sendOmokState(this.omok?.snapshot());
                 }
@@ -170,7 +169,11 @@ export default class ChatHub {
                     this.omok?.destroy();
                     this.omok = null;
                     this.omokHost = null;
-                    this.sendOmokState(null);
+                    if (!this.destroyed) {
+                        const nextHost = this.clients.find(client => client.localOmokClient && client.readyState === WebSocket.OPEN);
+                        if (nextHost) this.startOmok(nextHost);
+                        else this.sendOmokState(null);
+                    }
                 }
                 if (this.gameHost === ws) {
                     this.gameHost = this.clients.find(client => client.localGameClient && client.readyState === WebSocket.OPEN) ?? null;
@@ -269,6 +272,11 @@ export default class ChatHub {
                 this.clientLastSeen.set(client, Date.now());
             }
         });
+    }
+
+    startOmok(host) {
+        this.omokHost = host;
+        this.omok = new OmokGame(state => this.sendOmokState(state));
     }
 
     sendOmokState(state) {

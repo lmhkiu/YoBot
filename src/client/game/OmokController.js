@@ -46,7 +46,6 @@ export default class OmokController {
             this.connection.textContent = '서버 연결 끊김';
             this.render(null, false, '서버 연결이 끊겼습니다.');
         };
-        this.clock = setInterval(() => this.updateClock(), 80);
     }
 
     send(action, number) {
@@ -59,6 +58,12 @@ export default class OmokController {
         const previous = this.state;
         this.state = state;
         this.endsAt = performance.now() + (state?.remaining ?? 0);
+        if (state?.phase === 'streamer' || state?.phase === 'voting') {
+            this.clock ??= setInterval(() => this.updateClock(), 80);
+        } else if (this.clock != null) {
+            clearInterval(this.clock);
+            this.clock = null;
+        }
         const winningLine = state?.winningLine ?? [];
         for (const [index, point] of this.points.entries()) {
             const stone = state?.board[index] ?? 0;
@@ -67,7 +72,7 @@ export default class OmokController {
             point.textContent = stone ? '' : index + 1;
             point.setAttribute('aria-label', [`${index + 1}번`, '흑돌', '백돌'][stone]);
             point.disabled = Boolean(stone) || !canControl || state?.phase !== 'streamer';
-            point.classList.toggle('omok-selected', winningIndex < 0 && state?.selected === index + 1);
+            point.classList.toggle('omok-selected', winningIndex < 0 && state?.lastMove === index + 1);
             point.classList.toggle('omok-winning-stone', winningIndex >= 0);
             if (winningIndex >= 0) {
                 point.style.setProperty('--omok-stone-delay', `${winningIndex * WINNING_STONE_STEP_MS}ms`);
@@ -167,11 +172,14 @@ export default class OmokController {
 
     updateClock() {
         const remaining = Math.max(0, this.endsAt - performance.now());
-        this.time.textContent = this.state?.phase === 'voting' ? `${Math.ceil(remaining / 1000)}초 남음` : '';
+        const phase = this.state?.phase;
+        this.time.textContent = phase === 'streamer' || phase === 'voting'
+            ? `${Math.ceil(remaining / 1000)}초 남음` : '';
     }
 
     destroy() {
         clearInterval(this.clock);
+        this.clock = null;
         this.wheelAnimation?.cancel();
         if (this.socket) {
             this.socket.onclose = null;
