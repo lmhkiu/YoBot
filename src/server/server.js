@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import config from '../../config.js';
-import { finishConfigUpdate, migrateMemoBackupInterval, writeConfigFile } from '../../installer.js';
+import { cleanUpdateArtifacts, finishConfigUpdate, migrateMemoBackupInterval, writeConfigFile } from '../../installer.js';
 import { fileURLToPath } from 'url';
 import ChatHub from './chat/ChatHub.js';
 import fs from 'fs';
@@ -13,6 +13,7 @@ import { createHistoryHandler, createNotesHandler } from './history/historyApi.j
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const root = path.resolve(__dirname, '../..');
 
 let server = null;
 let chatHub = null;
@@ -21,7 +22,6 @@ let gistBackup = null;
 
 
 try {
-    const root = path.resolve(__dirname, '../..');
     if (finishConfigUpdate(root)) {
         const { default: updated } = await import('../../config.js?release');
         for (const key of Object.keys(config)) delete config[key];
@@ -337,6 +337,7 @@ for (const file of ['run.html', 'run.css', 'package.json']) {
 }
 
 server = app.listen(config.PORT.SERVER, async () => {
+    cleanUpdateArtifacts(root);
     console.log(`Server running at http://localhost:${config.PORT.SERVER}/`);
 
     //서버가 최초 실행된 상태에서 사용자가 run.html 의 시작 버튼 동작을 통해 ChatHub를 생성하고 연결을 시도한다.

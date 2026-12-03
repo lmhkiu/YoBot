@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { verifyPackage, applyPreparedUpdate, inside, digest, finishConfigUpdate } from '../installer.js';
+import { verifyPackage, applyPreparedUpdate, inside, digest, finishConfigUpdate, cleanUpdateArtifacts } from '../installer.js';
 
 function fixture(t) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yobot-bundle-test-'));
@@ -36,10 +36,14 @@ test('reject traversal and corrupt packages', t => {
     assert.throws(() => verifyPackage(source), /integrity/);
 });
 test('install complete package including config while preserving the active BAT', t => {
-    const { root } = fixture(t);
+    const { root, source } = fixture(t);
+    fs.mkdirSync(path.join(root, '.update/rollback-123'));
+    fs.writeFileSync(path.join(root, '.update/YoBot.zip'), 'old download');
+    fs.writeFileSync(path.join(root, '.update/history-limit-9999'), '');
+    cleanUpdateArtifacts(root);
+    assert(fs.existsSync(source));
     assert(applyPreparedUpdate(root));
-    const backup = fs.readdirSync(path.join(root, '.update')).find(name => name.startsWith('rollback-'));
-    assert.equal(fs.readFileSync(path.join(root, '.update', backup, 'config.js'), 'utf8'), 'personal settings');
+    assert.deepEqual(fs.readdirSync(path.join(root, '.update')), ['history-limit-9999']);
     assert.equal(fs.readFileSync(path.join(root, 'config.js'), 'utf8'), 'new config.js');
     assert.equal(fs.readFileSync(path.join(root, 'run.bat'), 'utf8'), 'stable launcher');
     assert.equal(fs.readFileSync(path.join(root, 'src/server/server.js'), 'utf8'), 'new src/server/server.js');
@@ -52,6 +56,7 @@ test('installation failure rolls back app files', t => {
     assert.equal(fs.readFileSync(path.join(root, 'src/server/server.js'), 'utf8'), 'old server');
     assert.equal(fs.readFileSync(path.join(root, 'config.js'), 'utf8'), 'personal settings');
     assert(!fs.existsSync(path.join(root, 'release.json')));
+    assert.deepEqual(fs.readdirSync(path.join(root, '.update')), []);
 });
 test('runtime conflicts fail before changing application files', t => {
     const { root, manifest } = fixture(t);
@@ -75,9 +80,9 @@ test('replace a config retained by an older launcher once with the exact package
     manifest.files.find(file => file.path === 'config.js').sha256 = digest(incoming);
     fs.writeFileSync(path.join(source, 'release.json'), JSON.stringify(manifest));
 
-    assert(applyPreparedUpdate(root));
+    fs.copyFileSync(path.join(source, 'release.json'), path.join(root, 'release.json'));
+    fs.unlinkSync(path.join(root, '.update/pending.json'));
     const local = path.join(root, 'config.js');
-    assert.deepEqual(fs.readFileSync(local), fs.readFileSync(incoming));
     fs.writeFileSync(local, 'export default { UPDATE: { GIST: { TOKEN: "old-token" } } };');
     assert(finishConfigUpdate(root));
     assert.deepEqual(fs.readFileSync(local), fs.readFileSync(incoming));

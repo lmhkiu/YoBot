@@ -93,6 +93,25 @@ export function finishConfigUpdate(root) {
     return changed;
 }
 
+export function cleanUpdateArtifacts(root) {
+    const directory = inside(root, '.update');
+    try {
+        const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+        if (!stat?.isDirectory() || stat.isSymbolicLink() || fs.existsSync(path.join(directory, 'pending.json'))) return;
+        for (const name of fs.readdirSync(directory)) {
+            if (!['YoBot.zip', 'YoBot.zip.part', 'extracted'].includes(name) &&
+                !/^(rollback-|pending\.json\.failed-)\d+$/.test(name)) continue;
+            try {
+                fs.rmSync(inside(root, '.update/' + name), { recursive: true, force: true });
+            } catch (error) {
+                console.warn('[YoBot] 업데이트 파일 정리 실패:', name, error.message);
+            }
+        }
+    } catch (error) {
+        console.warn('[YoBot] 업데이트 폴더 확인 실패:', error.message);
+    }
+}
+
 export function applyPreparedUpdate(root, { beforeInstall } = {}) {
     const pendingPath = path.join(root, '.update', 'pending.json');
     if (!fs.existsSync(pendingPath)) return false;
@@ -134,6 +153,7 @@ export function applyPreparedUpdate(root, { beforeInstall } = {}) {
         moved.push({ target, previous, existed });
         fs.copyFileSync(path.join(source, 'release.json'), target);
         fs.unlinkSync(pendingPath);
+        cleanUpdateArtifacts(root);
         return true;
     } catch (error) {
         for (const { target, previous, existed } of moved.reverse()) {
@@ -142,6 +162,7 @@ export function applyPreparedUpdate(root, { beforeInstall } = {}) {
             if (existed) fs.renameSync(previous, target);
         }
         fs.renameSync(pendingPath, pendingPath + '.failed-' + Date.now());
+        cleanUpdateArtifacts(root);
         throw error;
     }
 }
