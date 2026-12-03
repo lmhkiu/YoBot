@@ -1,5 +1,9 @@
 import config from '../../config.js';
+import OmokGame from './OmokGame.js';
 
+const STONE_SOUND = new URL('../assets/game/omok/place-stone.wav', import.meta.url);
+const COUNTDOWN_SOUND = new URL('../assets/game/omok/countdown.wav', import.meta.url);
+const VICTORY_SOUND = new URL('../assets/game/omok/victory.mp3', import.meta.url);
 const WHEEL_COLORS = ['#995132', '#35655d', '#83566d', '#755824', '#4f6286', '#846336'];
 const CONFETTI_COLORS = ['#fff1b3', '#efac53', '#d96a54', '#72b7a3', '#f5e4d6'];
 const WINNING_STONE_STEP_MS = 170;
@@ -12,6 +16,7 @@ export default class OmokController {
         byId('game-title').textContent = '오목오목';
         this.phase = byId('omok-phase');
         this.time = byId('omok-time');
+        this.seconds = byId('omok-seconds');
         this.roulette = byId('omok-roulette');
         this.rouletteTitle = byId('omok-roulette-title');
         this.wheelFrame = byId('omok-wheel-frame');
@@ -21,43 +26,76 @@ export default class OmokController {
         this.candidates = byId('omok-candidates');
         this.reset = byId('omok-reset');
         this.board = byId('omok-board');
+        this.stoneSources = new Set();
+        this.stoneAudio = new AudioContext();
+        this.stoneAudio.resume().catch(() => {});
+        this.stoneLoad = new AbortController();
+        const audio = this.stoneAudio;
+        const { signal } = this.stoneLoad;
+        fetch(STONE_SOUND, { signal })
+            .then(response => {
+                if (!response.ok) throw new Error(`Stone sound HTTP ${response.status}`);
+                return response.arrayBuffer();
+            })
+            .then(data => audio.decodeAudioData(data))
+            .then(buffer => { if (!signal.aborted) this.stoneBuffer = buffer; })
+            .catch(error => { if (!signal.aborted) console.warn('Could not load stone sound', error); });
+        this.countdownSound = new Audio(COUNTDOWN_SOUND.href);
+        this.countdownSound.preload = 'auto';
+        this.victorySound = new Audio(VICTORY_SOUND.href);
+        this.victorySound.preload = 'auto';
         this.celebration = byId('omok-celebration');
         this.victoryTitle = byId('omok-victory-title');
         this.confetti = byId('omok-confetti');
         this.points = Array.from({ length: 225 }, (_, index) => {
             const point = document.createElement('button');
             point.type = 'button';
-            point.onclick = () => this.send('move', index + 1);
+            point.onclick = () => this.game?.action('move', index + 1);
             point.style.left = ((index % 15 + 0.5) / 15 * 100) + '%';
             point.style.top = ((Math.floor(index / 15) + 0.5) / 15 * 100) + '%';
             return point;
         });
         this.board.replaceChildren(...this.points);
-        this.reset.onclick = () => this.send('reset');
+        this.reset.onclick = () => this.game?.action('reset');
         this.render(null, false, '서버 연결 중…');
         this.socket = new WebSocket('ws://localhost:' + config.PORT.CHAT_DISPLAY + '/?game=omok');
         this.socket.onmessage = event => {
-            const { messageType, state, canControl } = JSON.parse(event.data);
-            if (messageType !== 'omok_state') return;
-            this.connection.textContent = '서버 연결됨';
-            this.render(state, canControl, '게임이 종료되었습니다. 게임 선택에서 다시 열 수 있습니다.');
+            let message;
+            try { message = JSON.parse(event.data); } catch { return; }
+            if (!message || typeof message !== 'object') return;
+            if (message.messageType === 'omok_chat') {
+                this.game?.acceptChat(message);
+            } else if (message.messageType === 'omok_host') {
+                this.connection.textContent = '서버 연결됨';
+                if (message.isHost) {
+                    this.game ??= new OmokGame(state => this.render(state, true));
+                } else {
+                    this.render(null, false, '다른 브라우저에서 오목을 실행 중입니다.');
+                }
+            }
         };
-        this.socket.onclose = () => {
+        this.socket.onclose = event => {
+            this.detachSocket();
             this.connection.textContent = '서버 연결 끊김';
-            this.render(null, false, '서버 연결이 끊겼습니다.');
+            this.game?.destroy();
+            this.game = null;
+            try {
+                this.render(null, false, event.code === 1008
+                    ? 'YoBot 로컬 화면에서 오목을 열어 주세요.'
+                    : '서버 연결이 끊겼습니다.');
+            } finally {
+                this.releaseAudio();
+            }
         };
-    }
-
-    send(action, number) {
-        if (this.socket?.readyState === WebSocket.OPEN) {
-            this.socket.send(JSON.stringify({ messageType: 'omok_action', action, number }));
-        }
     }
 
     render(state, canControl, emptyMessage) {
         const previous = this.state;
         this.state = state;
-        this.endsAt = performance.now() + (state?.remaining ?? 0);
+        if (previous?.phase !== state?.phase || previous?.deadline !== state?.deadline) {
+            this.lastCountdownSecond = null;
+            this.countdownSound.pause();
+        }
         if (state?.phase === 'streamer' || state?.phase === 'voting') {
             this.clock ??= setInterval(() => this.updateClock(), 80);
         } else if (this.clock != null) {
@@ -79,7 +117,7 @@ export default class OmokController {
             }
         }
         const phases = {
-            streamer: canControl ? '스트리머 차례' : '스트리머 차례 · 관전 중',
+            streamer: '스트리머 차례',
             voting: '시청자 투표 중',
             roulette: '착수 번호 추첨 중',
             roulette_result: '착수 번호 당첨',
@@ -97,12 +135,30 @@ export default class OmokController {
             return row;
         }));
         this.updateClock();
+        if (state?.lastMove != null && previous?.board[state.lastMove - 1] === 0 &&
+            state.board[state.lastMove - 1] !== 0) {
+            if (this.stoneBuffer && this.stoneAudio.state === 'running') {
+                const source = this.stoneAudio.createBufferSource();
+                source.buffer = this.stoneBuffer;
+                source.connect(this.stoneAudio.destination);
+                this.stoneSources.add(source);
+                source.onended = () => {
+                    source.onended = null;
+                    source.disconnect();
+                    this.stoneSources.delete(source);
+                };
+                source.start();
+            }
+        }
     }
 
     renderCelebration(state, previous) {
         const won = state?.phase === 'finished' && (state.winner === 1 || state.winner === 2);
         this.celebration.hidden = !won;
         if (!won) {
+            clearTimeout(this.victoryTimer);
+            this.victoryTimer = null;
+            this.victorySound.pause();
             this.confetti.replaceChildren();
             return;
         }
@@ -112,6 +168,12 @@ export default class OmokController {
         const celebrationDelay = winningLine.length
             ? (winningLine.length - 1) * WINNING_STONE_STEP_MS + WINNING_STONE_REVEAL_MS + 180
             : 0;
+        clearTimeout(this.victoryTimer);
+        this.victoryTimer = setTimeout(() => {
+            this.victoryTimer = null;
+            this.victorySound.currentTime = 0;
+            this.victorySound.play().catch(() => {});
+        }, celebrationDelay);
         this.celebration.style.setProperty('--omok-celebration-delay', `${celebrationDelay}ms`);
         this.celebration.classList.toggle('omok-banner-bottom', winningLine.some(number => number <= 45));
         this.victoryTitle.textContent = state.winner === 1 ? '스트리머 승리!' : '시청자 팀 승리!';
@@ -133,7 +195,7 @@ export default class OmokController {
             this.wheelAnimation?.cancel();
             this.wheelAnimation = null;
             this.wheel.replaceChildren();
-            this.result.textContent = state?.selected == null ? '' : `득표 없음 · ${state.selected}번 자동 착수`;
+            this.result.textContent = state?.selected == null ? '' : `득표 없음 · AI가 ${state.selected}번 착수`;
             return;
         }
         this.result.textContent = state.selected == null ? '추첨 중…' : `${state.selected}번 당첨`;
@@ -141,6 +203,7 @@ export default class OmokController {
         if (spinning && previous?.phase === 'roulette' && previous.deadline === state.deadline) return;
 
         this.wheelAnimation?.cancel();
+        this.wheelAnimation = null;
         const labels = [];
         let count = 0;
         const slices = state.candidates.map(({ number, votes }, index) => {
@@ -171,24 +234,69 @@ export default class OmokController {
     }
 
     updateClock() {
-        const remaining = Math.max(0, this.endsAt - performance.now());
+        const remaining = Math.max(0, (this.state?.deadline ?? 0) - performance.now());
         const phase = this.state?.phase;
-        this.time.textContent = phase === 'streamer' || phase === 'voting'
-            ? `${Math.ceil(remaining / 1000)}초 남음` : '';
+        const timedTurn = phase === 'streamer' || phase === 'voting';
+        const seconds = Math.ceil(remaining / 1000);
+        const countingDown = timedTurn && seconds >= 1 && seconds <= 5;
+        this.time.hidden = !timedTurn;
+        this.seconds.textContent = seconds;
+        this.seconds.classList.toggle('omok-countdown', countingDown);
+        if (countingDown &&
+            (this.lastCountdownSecond == null || seconds < this.lastCountdownSecond)) {
+            this.lastCountdownSecond = seconds;
+            this.countdownSound.currentTime = 0;
+            this.countdownSound.play().catch(() => {});
+        }
+    }
+
+    releaseAudio() {
+        clearTimeout(this.victoryTimer);
+        this.victoryTimer = null;
+        this.stoneLoad?.abort();
+        this.stoneLoad = null;
+        for (const source of this.stoneSources ?? []) {
+            source.onended = null;
+            source.stop();
+            source.disconnect();
+        }
+        this.stoneSources?.clear();
+        this.stoneAudio?.close().catch(() => {});
+        this.stoneAudio = null;
+        this.stoneBuffer = null;
+        for (const key of ['countdownSound', 'victorySound']) {
+            const sound = this[key];
+            if (!sound) continue;
+            sound.pause();
+            sound.removeAttribute('src');
+            sound.load();
+            this[key] = null;
+        }
+    }
+
+    detachSocket() {
+        const socket = this.socket;
+        if (!socket) return;
+        this.socket = null;
+        socket.onclose = null;
+        socket.onmessage = null;
+        if (socket.readyState < WebSocket.CLOSING) socket.close();
     }
 
     destroy() {
+        this.game?.destroy();
+        this.game = null;
         clearInterval(this.clock);
         this.clock = null;
+        this.time.hidden = true;
+        this.seconds.classList.remove('omok-countdown');
         this.wheelAnimation?.cancel();
-        if (this.socket) {
-            this.socket.onclose = null;
-            this.socket.onmessage = null;
-            this.socket.close();
-        }
+        this.wheelAnimation = null;
+        this.releaseAudio();
+        this.detachSocket();
         this.reset.onclick = null;
         this.board.replaceChildren();
-        this.celebration.hidden = true;
-        this.confetti.replaceChildren();
+        if (this.celebration) this.celebration.hidden = true;
+        this.confetti?.replaceChildren();
     }
 }

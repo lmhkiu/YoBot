@@ -19,3 +19,4 @@ node_modules/** -text !eol
 runtime/** -text !eol
 
 /config.js -text !eol
+/AGENTS.md export-ignore

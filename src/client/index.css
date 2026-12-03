@@ -669,6 +669,14 @@ body.game-mode #game-panel:has(#game-play:not([hidden]) #game-stage:not([hidden]
     font: inherit;
 }
 #omok-time { color: #ffdba0; font-weight: 700; }
+.omok-countdown { animation: omok-countdown-color 1s step-end infinite; }
+@keyframes omok-countdown-color {
+    0% { color: #ff7070; }
+    50% { color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .omok-countdown { animation: none; color: #ff7070; }
+}
 #omok-roulette {
     padding: 8px;
     border: 1px solid #b9876a;

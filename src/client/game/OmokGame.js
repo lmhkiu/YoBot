@@ -1,6 +1,6 @@
-import { normalizeHistoryMessage } from '../history/normalizeHistoryMessage.js';
-
 const SIZE = 15;
+const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+const PATTERN_SCORES = [[0, 0, 0], [0, 0, 0], [0, 3, 12], [0, 20, 100], [0, 180, 1000]];
 const TURN_MS = 20000;
 const ROULETTE_MS = 2800;
 const ROULETTE_HOLD_MS = 650;
@@ -26,7 +26,8 @@ export default class OmokGame {
         for (const number of this.ballots.values()) counts.set(number, (counts.get(number) ?? 0) + 1);
         const candidates = [...counts].sort(([a], [b]) => a - b)
             .map(([number, votes]) => ({ number, votes }));
-        return { ...this.state, candidates, total: this.ballots.size, remaining: Math.max(0, this.state.deadline - Date.now()) };
+        return { ...this.state, board: this.state.board.slice(), candidates, total: this.ballots.size,
+            remaining: Math.max(0, this.state.deadline - performance.now()) };
     }
 
     emit() {
@@ -36,25 +37,26 @@ export default class OmokGame {
     action(action, number) {
         if (action === 'reset') this.reset();
         if (action === 'move' && this.state.phase === 'streamer' &&
-            Date.now() < this.state.deadline &&
+            performance.now() < this.state.deadline &&
             Number.isInteger(number) && this.state.board[number - 1] === 0) this.place(number, 1);
     }
 
     startTurn(stone) {
         this.state.phase = stone === 1 ? 'streamer' : 'voting';
-        this.state.deadline = Date.now() + TURN_MS;
+        this.state.deadline = performance.now() + TURN_MS;
         this.timer = setTimeout(() => {
-            if (stone === 1) this.placeRandom(1);
+            if (stone === 1) this.placeAutomatically(1);
             else this.finishVote();
         }, TURN_MS);
         this.emit();
     }
 
-    acceptChat(message) {
-        if (this.state.phase !== 'voting' || Date.now() >= this.state.deadline) return;
-        const person = normalizeHistoryMessage(message);
-        if (person?.kind !== 'text' || !/^\d{1,3}$/.test(person.content.trim())) return;
-        const number = Number(person.content.trim());
+    acceptChat(person) {
+        if (this.state.phase !== 'voting' || performance.now() >= this.state.deadline) return;
+        if (person?.kind !== 'text' || typeof person.content !== 'string') return;
+        const content = person.content.trim();
+        if (!/^\d{1,3}$/.test(content)) return;
+        const number = Number(content);
         if (this.state.board[number - 1] !== 0) return;
         const voter = person.platform + ':' + person.userId;
         if (this.ballots.has(voter)) return;
@@ -66,7 +68,7 @@ export default class OmokGame {
         const { candidates, total } = this.snapshot();
         this.state.deadline = 0;
         if (!total) {
-            this.placeRandom(2);
+            this.placeAutomatically(2);
             return;
         }
         const ticket = Math.floor(Math.random() * total);
@@ -75,7 +77,7 @@ export default class OmokGame {
         const sectorCenter = (cumulativeVotes - selected.votes / 2) / total;
         this.state.phase = 'roulette';
         this.state.spin = { duration: ROULETTE_MS, rotation: 5 * 360 + (1 - sectorCenter) * 360 };
-        this.state.deadline = Date.now() + ROULETTE_MS;
+        this.state.deadline = performance.now() + ROULETTE_MS;
         this.timer = setTimeout(() => {
             this.state.phase = 'roulette_result';
             this.state.selected = selected.number;
@@ -86,9 +88,52 @@ export default class OmokGame {
         this.emit();
     }
 
-    placeRandom(stone) {
-        const empty = this.state.board.flatMap((value, index) => value === 0 ? [index + 1] : []);
-        this.place(empty[Math.floor(Math.random() * empty.length)], stone);
+    placeAutomatically(stone) {
+        const opponent = 3 - stone;
+        const center = (SIZE - 1) / 2;
+        let bestNumber;
+        let bestScore = -Infinity;
+        for (const [index, value] of this.state.board.entries()) {
+            if (value !== 0) continue;
+            const row = Math.floor(index / SIZE);
+            const col = index % SIZE;
+            const attack = this.scorePatterns(row, col, stone);
+            if (attack === Infinity) {
+                this.place(index + 1, stone);
+                return;
+            }
+            const defense = this.scorePatterns(row, col, opponent);
+            const score = attack + (defense === Infinity ? 10000 : defense) -
+                (Math.abs(row - center) + Math.abs(col - center)) / SIZE;
+            if (score > bestScore) {
+                bestScore = score;
+                bestNumber = index + 1;
+            }
+        }
+        if (bestNumber !== undefined) this.place(bestNumber, stone);
+    }
+
+    scorePatterns(row, col, stone) {
+        let score = 0;
+        for (const [dy, dx] of DIRECTIONS) {
+            let length = 1;
+            let openEnds = 0;
+            for (const side of [-1, 1]) {
+                let y = row + side * dy;
+                let x = col + side * dx;
+                while (y >= 0 && y < SIZE && x >= 0 && x < SIZE) {
+                    const value = this.state.board[y * SIZE + x];
+                    if (value === 0) openEnds++;
+                    if (value !== stone) break;
+                    length++;
+                    y += side * dy;
+                    x += side * dx;
+                }
+            }
+            if (length >= 5) return Infinity;
+            score += PATTERN_SCORES[length][openEnds];
+        }
+        return score;
     }
 
     place(number, stone) {
@@ -121,7 +166,7 @@ export default class OmokGame {
     findWinningLine(number, stone) {
         const row = Math.floor((number - 1) / SIZE);
         const col = (number - 1) % SIZE;
-        for (const [dy, dx] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        for (const [dy, dx] of DIRECTIONS) {
             const line = [number];
             for (const side of [-1, 1]) {
                 let y = row + side * dy;

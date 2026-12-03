@@ -7,7 +7,7 @@ import SoopScraper from './soop/SoopScrapper.js';
 import TwitchScrapper from './twitch/TwitchScrapper.js';
 import config from '../../../config.js';
 import MarbleGame from '../game/MarbleGame.js';
-import OmokGame from '../game/OmokGame.js';
+import { normalizeHistoryMessage } from '../history/normalizeHistoryMessage.js';
 import WebSocket, { WebSocketServer } from 'ws';
 
 export default class ChatHub {
@@ -70,8 +70,22 @@ export default class ChatHub {
         this.wss = new WebSocketServer({ port: config.PORT.CHAT_DISPLAY });
 
         this.wss.on('connection', (ws, request) => {
-            this.cancelShutdownTimer();
+            ws.on('error', () => {
+                console.log('chatDisplay 클라이언트 에러');
+                ws.terminate();
+            });
             const query = new URL(request.url, 'http://localhost').searchParams;
+            ws.omokClient = query.get('game') === 'omok';
+            if (ws.omokClient) {
+                const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+                const allowedOrigins = ['localhost', '127.0.0.1', '[::1]']
+                    .map(host => new URL(`http://${host}:${config.PORT.SERVER}`).origin);
+                if (!local || !allowedOrigins.includes(request.headers.origin)) {
+                    ws.close(1008, 'Invalid Omok origin');
+                    return;
+                }
+            }
+            this.cancelShutdownTimer();
             ws.gameClient = query.get('game') === 'marble';
             ws.localGameClient = ws.gameClient && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
             if (ws.localGameClient && !this.gameHost) {
@@ -86,14 +100,9 @@ export default class ChatHub {
             ws.historyUser = query.get('history') === '1' ? { platform: query.get('platform'), userId: query.get('userId') } : null;
             console.log('chatDisplay 클라이언트 연결됨');
             this.clients.push(ws);
-            ws.omokClient = query.get('game') === 'omok';
-            ws.localOmokClient = ws.omokClient && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
             if (ws.omokClient) {
-                if (ws.localOmokClient && !this.omokHost && !this.destroyed) {
-                    this.startOmok(ws);
-                } else {
-                    this.sendOmokState(this.omok?.snapshot());
-                }
+                if (!this.omokHost && !this.destroyed) this.omokHost = ws;
+                this.sendOmokHostStatus(ws);
             }
             if (ws.gameClient && this.game) this.sendGameState(this.game.snapshot());
 
@@ -101,16 +110,10 @@ export default class ChatHub {
 
         
             ws.on('message', (message) => {
-                
+                if (ws.omokClient) return;
                 let data;
                 try { data = JSON.parse(message); } catch { return; }
                 if (!data || typeof data !== 'object') return;
-                if (ws.omokClient) {
-                    if (ws === this.omokHost && data.messageType === 'omok_action') {
-                        this.omok?.action(data.action, data.number);
-                    }
-                    return;
-                }
                 if (data.messageType === 'marble_action') {
                     if (data.action === 'take_control') {
                         if (ws.localGameClient && this.game && this.game.state.phase !== 'racing') {
@@ -166,13 +169,13 @@ export default class ChatHub {
             ws.on('close', () => {
                 this.clients = this.clients.filter(client => client !== ws);
                 if (ws === this.omokHost) {
-                    this.omok?.destroy();
-                    this.omok = null;
                     this.omokHost = null;
                     if (!this.destroyed) {
-                        const nextHost = this.clients.find(client => client.localOmokClient && client.readyState === WebSocket.OPEN);
-                        if (nextHost) this.startOmok(nextHost);
-                        else this.sendOmokState(null);
+                        const nextHost = this.clients.find(client => client.omokClient && client.readyState === WebSocket.OPEN);
+                        if (nextHost) {
+                            this.omokHost = nextHost;
+                            this.sendOmokHostStatus(nextHost);
+                        }
                     }
                 }
                 if (this.gameHost === ws) {
@@ -200,10 +203,6 @@ export default class ChatHub {
                 }
             });
 
-            ws.on('error', () => {
-                console.log('chatDisplay 클라이언트 에러');
-                this.clients = this.clients.filter(client => client !== ws);
-            });
         });
 
     
@@ -244,7 +243,13 @@ export default class ChatHub {
         console.log('Broadcasting message:', message);
 
         this.game?.acceptChat(message);
-        this.omok?.acceptChat(message);
+        if (this.omokHost?.readyState === WebSocket.OPEN) {
+            const person = normalizeHistoryMessage(message);
+            if (person?.kind === 'text') {
+                const { platform, userId, content } = person;
+                this.omokHost.send(JSON.stringify({ messageType: 'omok_chat', platform, userId, content, kind: 'text' }));
+            }
+        }
         const historyUser = this.historyStore?.record(message);
         const messageWithId = {
             ...message,
@@ -274,19 +279,8 @@ export default class ChatHub {
         });
     }
 
-    startOmok(host) {
-        this.omokHost = host;
-        this.omok = new OmokGame(state => this.sendOmokState(state));
-    }
-
-    sendOmokState(state) {
-        for (const client of this.clients) {
-            if (client.omokClient && client.readyState === WebSocket.OPEN) {
-                client.send(JSON.stringify({
-                    messageType: 'omok_state', state: state ?? null, canControl: client === this.omokHost
-                }));
-            }
-        }
+    sendOmokHostStatus(client) {
+        client.send(JSON.stringify({ messageType: 'omok_host', isHost: client === this.omokHost }));
     }
 
     sendGameState(state) {
@@ -341,7 +335,7 @@ export default class ChatHub {
     destroy() {
         console.log('ChatHub 자원 해제 시작...');
         this.destroyed = true;
-        this.omok?.destroy();
+        this.omokHost = null;
         this.game?.destroy();
         this.cancelShutdownTimer();
         this.onShutdownCallback = null;
