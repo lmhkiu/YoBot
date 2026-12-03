@@ -1,5 +1,5 @@
 {
-  "version": "1.0.50",
+  "version": "1.0.51",
   "arch": "x64",
   "nodePath": "runtime/node-v24.13.0-win-x64/node.exe",
   "files": [
@@ -13,7 +13,7 @@
     },
     {
       "path": "installer.js",
-      "sha256": "02313fb969b1f3a733b83b5bdf0b97215e3c3f96148b61c3895376b792cc7657"
+      "sha256": "42e44c118e1002bab0b8355d235aec7d7d9ed20d42099a0505da056cf4cdafff"
     },
     {
       "path": "launch.js",
@@ -41,7 +41,7 @@
     },
     {
       "path": "node_modules/.package-lock.json",
-      "sha256": "d7f7ed9e1815e17214cc4f45f13318ca720547cf0c73fe7460ac959b467de3d6"
+      "sha256": "df99247e1018d74d90451d78505067c17c71f5eeaa5eb0c76acdfbb5e31ba92b"
     },
     {
       "path": "node_modules/accepts/HISTORY.md",
@@ -3993,11 +3993,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "a1675e4ac0ecb6fab5c5f6fd6137041fa3ec88bff11da9e737410645b590eb8f"
+      "sha256": "66386d881bf51272740a7a439cc9ff6e1e93029b0762351ca6ffa352e0d387d2"
     },
     {
       "path": "package.json",
-      "sha256": "9973cd967d836ba0b3e274ceea6004c10905ebd0cb874f63d2a9373c34dc223d"
+      "sha256": "bfcaf92012f079afed8dee6f81b6b6b0c11995e92733e39ddb3f40cad978f6f9"
     },
     {
       "path": "README.md",
@@ -4301,7 +4301,7 @@
     },
     {
       "path": "src/server/server.js",
-      "sha256": "a666aed9d1e2b0efd6bdc2b916b8a3ddbb411091739466aa06f50a65ac975ec2"
+      "sha256": "dc28b21e441dd1d31d4e20d7b412aa13f9218b606cada7c913011ef7b9a4fd9b"
     },
     {
       "path": "update.js",
