@@ -1,5 +1,5 @@
 {
-  "version": "1.0.49",
+  "version": "1.0.50",
   "arch": "x64",
   "nodePath": "runtime/node-v24.13.0-win-x64/node.exe",
   "files": [
@@ -41,7 +41,7 @@
     },
     {
       "path": "node_modules/.package-lock.json",
-      "sha256": "e05c22675e008ba1a1a4ea7cde90113e597dead3061603d8c15c61698f6ec3cc"
+      "sha256": "d7f7ed9e1815e17214cc4f45f13318ca720547cf0c73fe7460ac959b467de3d6"
     },
     {
       "path": "node_modules/accepts/HISTORY.md",
@@ -3993,11 +3993,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "15b27230ce602bf95ec46e701358b3fa5d1930d25281033cd50c13fe7766a860"
+      "sha256": "a1675e4ac0ecb6fab5c5f6fd6137041fa3ec88bff11da9e737410645b590eb8f"
     },
     {
       "path": "package.json",
-      "sha256": "ec0b032b37e7230468f7078f607622e24b60ed77ba58653bf0e6330ebf3dbd10"
+      "sha256": "9973cd967d836ba0b3e274ceea6004c10905ebd0cb874f63d2a9373c34dc223d"
     },
     {
       "path": "README.md",
@@ -4092,6 +4092,18 @@
       "sha256": "0221d681db5822239b0dbd0966412189b0eddf8f8e23822998a1bd6e709596b0"
     },
     {
+      "path": "src/client/assets/game/omok/countdown.wav",
+      "sha256": "2c07709798963f012275a7b99f45fbe46cfe4defd628c3e4a41d5a0aa4620146"
+    },
+    {
+      "path": "src/client/assets/game/omok/place-stone.wav",
+      "sha256": "2ab1731f03278d760209c0b40353998c11b773ad50992e49ee7ab5a69e574477"
+    },
+    {
+      "path": "src/client/assets/game/omok/victory.mp3",
+      "sha256": "376b4f60cfcfeada050388edd21ab0b8175a4ba7cc5a96454ac9df7fc9170b27"
+    },
+    {
       "path": "src/client/assets/game/player/squirrel.png",
       "sha256": "87e406807ed7e6338271608e5245d8bf9755fc9cf118c766c3a3e3892aedef34"
     },
@@ -4169,7 +4181,11 @@
     },
     {
       "path": "src/client/game/OmokController.js",
-      "sha256": "b7e179deb568fc30f92837d3c375ca1adcfbd9ea81247b1790cafcbd4da78496"
+      "sha256": "b2cefe873d3feee723ca3a44803de1a8519762a2db87a7cebed51328a5de2a67"
+    },
+    {
+      "path": "src/client/game/OmokGame.js",
+      "sha256": "28fca4493d4e6e06aac1d30e5c242246ae6c32ae91a38f71c35a10845b882a0a"
     },
     {
       "path": "src/client/game/scenes/game/MarbleScene.js",
@@ -4205,11 +4221,11 @@
     },
     {
       "path": "src/client/index.css",
-      "sha256": "874741fe3f3893094725ba07d3ff877ae319be634eee8b285847c4699f91f811"
+      "sha256": "8bd6a513f17a70f5a667c7bb032761afbe2f594374ae53aab3e1ad48f2fb2722"
     },
     {
       "path": "src/client/index.html",
-      "sha256": "8af1aacd247b58b3fca056fb76eaec638062449b6cca6eb994c3fb6a5bac246b"
+      "sha256": "fe0ea386beb868ffd855ae25ee8a75ff5e6ebfb026f3455f3744d85a4baeab31"
     },
     {
       "path": "src/client/lib/phaser.js",
@@ -4225,7 +4241,7 @@
     },
     {
       "path": "src/server/chat/ChatHub.js",
-      "sha256": "a4f191875ed4e7a808fa2a952c939fea34ce26aef3857ad5d79d04df5fce44b4"
+      "sha256": "7dc79c867f82c8211eebdbe2c593606225cd49f9733362f40c24d4b3e60a6bc2"
     },
     {
       "path": "src/server/chat/chzzk/ChzzkScrapper.js",
@@ -4254,10 +4270,6 @@
     {
       "path": "src/server/game/MarbleGame.js",
       "sha256": "ed1827346f2620eb63d877a5afe196f8c7bc4c2e9bbc21ffdfd6d794f8b3773b"
-    },
-    {
-      "path": "src/server/game/OmokGame.js",
-      "sha256": "243377d070b4f989605ac7a0bcb72c9a36ea30e309468bfc0db21d859436d7b3"
     },
     {
       "path": "src/server/gist/GistBackup.js",
